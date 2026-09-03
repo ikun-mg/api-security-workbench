@@ -8,11 +8,11 @@
 *.pfx
 
 # Runtime and test artifacts
-logs/
-tmp/
-temp/
-coverage/
-reports/
+/logs/
+/tmp/
+/temp/
+/coverage/
+/reports/
 
 # Dependencies and build output
 node_modules/
