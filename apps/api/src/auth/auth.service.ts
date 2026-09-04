@@ -233,6 +233,9 @@ export class AuthService {
   }
 
   async enrollMfa(context: AuthContext) {
+    if (context.user.mfaConfirmedAt) {
+      throw new ConflictException('MFA is already enabled');
+    }
     const secret = issueTotpSecret();
     const encrypted = encryptValue(secret, getEnvironment().credentialMasterKey);
     Object.assign(context.user, {
