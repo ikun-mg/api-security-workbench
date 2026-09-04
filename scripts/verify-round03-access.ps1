@@ -84,6 +84,52 @@ $deniedRequestId = $memberAudit.Headers['x-request-id'] | Select-Object -First 1
 $auditorAudit = @(Invoke-Json -Method Get -Uri "$PrimaryUrl/projects/$($project.id)/audit-events" -Headers $auditorHeaders)
 if ($auditorAudit.request_id -notcontains $deniedRequestId) { throw 'Auditor cannot locate the denied access event.' }
 
+$temporaryUpstreamKey = "course-only-not-real-$([Guid]::NewGuid().ToString('N'))"
+$upstream = Invoke-Json -Method Put -Uri "$PrimaryUrl/projects/$($project.id)/upstream" -Headers $adminHeaders -Body @{
+  kind = 'OPENAI_RESPONSES'
+  base_url = 'https://api.openai.com/v1'
+  allowed_model = 'gpt-4.1-mini-2025-04-14'
+  api_key = $temporaryUpstreamKey
+}
+Assert-Equal -Actual $upstream.credential_configured -Expected $true -Label 'Upstream credential configuration'
+$probe = Invoke-Json -Method Post -Uri "$PrimaryUrl/projects/$($project.id)/upstream/probes" -Headers $adminHeaders
+Assert-Equal -Actual $probe.mode -Expected 'HARNESS' -Label 'Upstream probe mode'
+Assert-Equal -Actual $probe.outcome -Expected 'SUCCEEDED' -Label 'Simulated upstream probe'
+$auditorProbes = @(Invoke-Json -Method Get -Uri "$PrimaryUrl/projects/$($project.id)/upstream/probes" -Headers $auditorHeaders)
+if ($auditorProbes.id -notcontains $probe.id) { throw 'Auditor cannot locate the upstream probe result.' }
+
+$unlistedTarget = Invoke-WebRequest -SkipHttpErrorCheck -Method Put -Uri "$PrimaryUrl/projects/$($project.id)/upstream" -Headers $adminHeaders -ContentType 'application/json' -Body (@{
+  kind = 'OPENAI_RESPONSES'
+  base_url = 'https://example.com/v1'
+  allowed_model = 'gpt-4.1-mini-2025-04-14'
+  api_key = $temporaryUpstreamKey
+} | ConvertTo-Json)
+Assert-Equal -Actual ([int]$unlistedTarget.StatusCode) -Expected 403 -Label 'Unlisted upstream target'
+$loopbackTarget = Invoke-WebRequest -SkipHttpErrorCheck -Method Put -Uri "$PrimaryUrl/projects/$($project.id)/upstream" -Headers $adminHeaders -ContentType 'application/json' -Body (@{
+  kind = 'OPENAI_RESPONSES'
+  base_url = 'http://127.0.0.1:4100'
+  allowed_model = 'gpt-4.1-mini-2025-04-14'
+  api_key = $temporaryUpstreamKey
+} | ConvertTo-Json)
+Assert-Equal -Actual ([int]$loopbackTarget.StatusCode) -Expected 400 -Label 'Loopback upstream target'
+
+$policy = Invoke-Json -Method Post -Uri "$PrimaryUrl/projects/$($project.id)/policies" -Headers $adminHeaders -Body @{
+  allowed_endpoint = '/v1/responses'
+  allowed_model = 'gpt-4.1-mini-2025-04-14'
+  max_requests_per_minute = 60
+  max_concurrency = 4
+  max_input_chars = 4096
+}
+Assert-Equal -Actual $policy.version -Expected 1 -Label 'Initial policy version'
+$invalidPolicy = Invoke-WebRequest -SkipHttpErrorCheck -Method Post -Uri "$PrimaryUrl/projects/$($project.id)/policies" -Headers $adminHeaders -ContentType 'application/json' -Body (@{
+  allowed_endpoint = '/v1/responses'
+  allowed_model = 'unapproved-floating-model'
+  max_requests_per_minute = 60
+  max_concurrency = 1001
+  max_input_chars = 4096
+} | ConvertTo-Json)
+Assert-Equal -Actual ([int]$invalidPolicy.StatusCode) -Expected 400 -Label 'Invalid policy boundary'
+
 $transfer = Invoke-Json -Method Post -Uri "$PrimaryUrl/projects/$($project.id)/owner-transfer" -Headers $adminHeaders -Body @{
   new_owner_user_id = $owner.id
 }
@@ -150,6 +196,10 @@ Assert-Equal -Actual ([int]$badUuid.StatusCode) -Expected 400 -Label 'Malformed 
   project_member_list = 'passed'
   member_audit_denied = 'passed'
   auditor_read_and_denied_event = 'passed'
+  simulated_upstream_probe_persisted = 'passed'
+  auditor_probe_read = 'passed'
+  unlisted_and_loopback_upstreams_denied = 'passed'
+  policy_allowlist_and_limits = 'passed'
   owner_transfer_single_owner = 'passed'
   member_removal = 'passed'
   token_list_masked = 'passed'

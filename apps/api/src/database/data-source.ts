@@ -3,6 +3,7 @@ import { DataSource } from 'typeorm';
 import { InitialFoundation1760000000000 } from './migrations/1760000000000-initial-foundation.js';
 import { AccessFoundation1760100000000 } from './migrations/1760100000000-access-foundation.js';
 import { TokenStatus1760101000000 } from './migrations/1760101000000-token-status.js';
+import { UpstreamProbes1760102000000 } from './migrations/1760102000000-upstream-probes.js';
 import { ACCESS_ENTITIES } from '../access/access.entities.js';
 
 const databaseUrl =
@@ -20,6 +21,7 @@ const dataSource = new DataSource({
     InitialFoundation1760000000000,
     AccessFoundation1760100000000,
     TokenStatus1760101000000,
+    UpstreamProbes1760102000000,
   ],
 });
 

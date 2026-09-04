@@ -9,6 +9,7 @@ import {
   ProjectEntity,
   ProjectTokenEntity,
   UpstreamCredentialEntity,
+  UpstreamProbeEntity,
   UpstreamServiceEntity,
   UserEntity,
 } from '../access/access.entities.js';
@@ -36,6 +37,7 @@ export class ProjectsService {
     @InjectRepository(ProjectTokenEntity) private readonly projectTokens: Repository<ProjectTokenEntity>,
     @InjectRepository(UpstreamServiceEntity) private readonly upstreams: Repository<UpstreamServiceEntity>,
     @InjectRepository(UpstreamCredentialEntity) private readonly credentials: Repository<UpstreamCredentialEntity>,
+    @InjectRepository(UpstreamProbeEntity) private readonly probes: Repository<UpstreamProbeEntity>,
     @InjectRepository(PolicyVersionEntity) private readonly policies: Repository<PolicyVersionEntity>,
     @InjectRepository(AuditEventEntity) private readonly auditEvents: Repository<AuditEventEntity>,
     @InjectDataSource() private readonly dataSource: DataSource,
@@ -364,6 +366,70 @@ export class ProjectsService {
     });
   }
 
+  async probeUpstream(context: AuthContext, projectId: string, requestId: string) {
+    await this.requireProjectManager(context, projectId);
+    this.authService.requireRecentReauthentication(context);
+    const upstream = await this.upstreams.findOneBy({ projectId, kind: 'OPENAI_RESPONSES', status: 'ACTIVE' });
+    if (!upstream) throw new NotFoundException('Resource not found');
+    const environment = getEnvironment();
+    if (environment.upstreamMode !== 'harness' || !environment.harnessBaseUrl) {
+      throw new ForbiddenException('Real upstream probes require WF-08 authorization');
+    }
+
+    const startedAt = Date.now();
+    let outcome: 'SUCCEEDED' | 'FAILED' = 'FAILED';
+    let httpStatus: number | null = null;
+    let errorCode: string | null = null;
+    try {
+      const response = await fetch(`${environment.harnessBaseUrl.replace(/\/$/, '')}/health/live`, {
+        method: 'GET',
+        redirect: 'error',
+        signal: AbortSignal.timeout(3_000),
+      });
+      httpStatus = response.status;
+      outcome = response.ok ? 'SUCCEEDED' : 'FAILED';
+      errorCode = response.ok ? null : `HTTP_${response.status}`;
+      await response.body?.cancel();
+    } catch (error) {
+      errorCode = error instanceof DOMException && error.name === 'TimeoutError' ? 'TIMEOUT' : 'CONNECTION_FAILED';
+    }
+
+    return this.dataSource.transaction(async (manager) => {
+      const probe = manager.create(UpstreamProbeEntity, {
+        id: randomUUID(),
+        projectId,
+        upstreamServiceId: upstream.id,
+        requestId,
+        mode: 'HARNESS',
+        outcome,
+        httpStatus,
+        latencyMs: Date.now() - startedAt,
+        errorCode,
+        createdBy: context.user.id,
+      });
+      await manager.save(probe);
+      await manager.save(
+        manager.create(AuditEventEntity, {
+          id: randomUUID(),
+          projectId,
+          actorUserId: context.user.id,
+          requestId,
+          action: 'UPSTREAM_PROBE',
+          outcome,
+          resourceType: 'UPSTREAM_PROBE',
+          resourceId: probe.id,
+          metadata: { mode: 'HARNESS', http_status: httpStatus, error_code: errorCode },
+        }),
+      );
+      return publicUpstreamProbe(probe);
+    });
+  }
+
+  async listUpstreamProbes(context: AuthContext, projectId: string) {
+    await this.requireProjectSecurityReader(context, projectId);
+    return (await this.probes.find({ where: { projectId }, order: { createdAt: 'DESC' }, take: 100 })).map(publicUpstreamProbe);
+  }
+
   async createPolicy(context: AuthContext, projectId: string, input: CreatePolicyDto, requestId: string) {
     await this.requireProjectManager(context, projectId);
     this.authService.requireRecentReauthentication(context);
@@ -526,6 +592,21 @@ function publicProjectToken(token: ProjectTokenEntity) {
     expires_at: token.expiresAt,
     revoked_at: token.revokedAt,
     created_at: token.createdAt,
+  };
+}
+
+function publicUpstreamProbe(probe: UpstreamProbeEntity) {
+  return {
+    id: probe.id,
+    project_id: probe.projectId,
+    upstream_service_id: probe.upstreamServiceId,
+    request_id: probe.requestId,
+    mode: probe.mode,
+    outcome: probe.outcome,
+    http_status: probe.httpStatus,
+    latency_ms: probe.latencyMs,
+    error_code: probe.errorCode,
+    created_at: probe.createdAt,
   };
 }
 

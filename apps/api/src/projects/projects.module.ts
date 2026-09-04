@@ -7,6 +7,7 @@ import {
   ProjectEntity,
   ProjectTokenEntity,
   UpstreamCredentialEntity,
+  UpstreamProbeEntity,
   UpstreamServiceEntity,
   UserEntity,
 } from '../access/access.entities.js';
@@ -27,6 +28,7 @@ import { ProjectTokenGuard } from './project-token.guard.js';
       ProjectTokenEntity,
       UpstreamServiceEntity,
       UpstreamCredentialEntity,
+      UpstreamProbeEntity,
       PolicyVersionEntity,
       AuditEventEntity,
     ]),

@@ -131,6 +131,16 @@ export class ProjectsController {
     return this.projectsService.upsertUpstream(request.auth!, projectId, input, request.requestId);
   }
 
+  @Post(':projectId/upstream/probes')
+  probeUpstream(@Req() request: Request, @Param('projectId', ParseUUIDPipe) projectId: string) {
+    return this.projectsService.probeUpstream(request.auth!, projectId, request.requestId);
+  }
+
+  @Get(':projectId/upstream/probes')
+  listUpstreamProbes(@Req() request: Request, @Param('projectId', ParseUUIDPipe) projectId: string) {
+    return this.projectsService.listUpstreamProbes(request.auth!, projectId);
+  }
+
   @Post(':projectId/policies')
   createPolicy(
     @Req() request: Request,

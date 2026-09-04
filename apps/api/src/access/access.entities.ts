@@ -107,6 +107,21 @@ export class UpstreamCredentialEntity {
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
 }
 
+@Entity('upstream_probes')
+export class UpstreamProbeEntity {
+  @PrimaryColumn('uuid') id!: string;
+  @Index() @Column({ name: 'project_id', type: 'uuid' }) projectId!: string;
+  @Index() @Column({ name: 'upstream_service_id', type: 'uuid' }) upstreamServiceId!: string;
+  @Column({ name: 'request_id', type: 'varchar', length: 128 }) requestId!: string;
+  @Column({ type: 'varchar', length: 32 }) mode!: 'HARNESS';
+  @Column({ type: 'varchar', length: 32 }) outcome!: 'SUCCEEDED' | 'FAILED';
+  @Column({ name: 'http_status', type: 'integer', nullable: true }) httpStatus!: number | null;
+  @Column({ name: 'latency_ms', type: 'integer' }) latencyMs!: number;
+  @Column({ name: 'error_code', type: 'varchar', length: 64, nullable: true }) errorCode!: string | null;
+  @Column({ name: 'created_by', type: 'uuid' }) createdBy!: string;
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
+}
+
 @Entity('policy_versions')
 @Unique(['projectId', 'version'])
 export class PolicyVersionEntity {
@@ -145,6 +160,7 @@ export const ACCESS_ENTITIES = [
   ProjectTokenEntity,
   UpstreamServiceEntity,
   UpstreamCredentialEntity,
+  UpstreamProbeEntity,
   PolicyVersionEntity,
   AuditEventEntity,
 ];

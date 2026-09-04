@@ -16,6 +16,8 @@ export interface Environment {
   bootstrapToken?: string;
   userSessionTtlMinutes: number;
   reauthWindowSeconds: number;
+  upstreamMode: 'disabled' | 'harness';
+  harnessBaseUrl?: string;
 }
 
 function requiredSecret(
@@ -40,6 +42,7 @@ export function validateEnvironment(
   const bootstrapEnabled = String(env.BOOTSTRAP_ENABLED ?? 'false') === 'true';
   const sessionTtl = Number(env.USER_SESSION_TTL_MINUTES ?? 480);
   const reauthWindow = Number(env.REAUTH_WINDOW_SECONDS ?? 300);
+  const upstreamMode = String(env.UPSTREAM_MODE ?? 'disabled');
 
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
     throw new Error('PORT must be an integer between 1 and 65535');
@@ -55,6 +58,15 @@ export function validateEnvironment(
   }
   if (!Number.isInteger(reauthWindow) || reauthWindow < 60 || reauthWindow > 900) {
     throw new Error('REAUTH_WINDOW_SECONDS must be between 60 and 900');
+  }
+  if (!['disabled', 'harness'].includes(upstreamMode)) {
+    throw new Error('UPSTREAM_MODE must be disabled or harness');
+  }
+  if (upstreamMode === 'harness') {
+    const harnessUrl = new URL(String(env.HARNESS_BASE_URL ?? ''));
+    if (!['http:', 'https:'].includes(harnessUrl.protocol) || harnessUrl.username || harnessUrl.password) {
+      throw new Error('HARNESS_BASE_URL must be an HTTP(S) URL without credentials');
+    }
   }
 
   requiredSecret(env, 'JWT_SECRET');
@@ -75,6 +87,7 @@ export function validateEnvironment(
     BOOTSTRAP_ENABLED: String(bootstrapEnabled),
     USER_SESSION_TTL_MINUTES: String(sessionTtl),
     REAUTH_WINDOW_SECONDS: String(reauthWindow),
+    UPSTREAM_MODE: upstreamMode,
   };
 }
 
@@ -98,5 +111,7 @@ export function getEnvironment(): Environment {
     bootstrapToken: process.env.BOOTSTRAP_TOKEN,
     userSessionTtlMinutes: Number(process.env.USER_SESSION_TTL_MINUTES ?? 480),
     reauthWindowSeconds: Number(process.env.REAUTH_WINDOW_SECONDS ?? 300),
+    upstreamMode: (process.env.UPSTREAM_MODE ?? 'disabled') as 'disabled' | 'harness',
+    harnessBaseUrl: process.env.HARNESS_BASE_URL,
   };
 }
