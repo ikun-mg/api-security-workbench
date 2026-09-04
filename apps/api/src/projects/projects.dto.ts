@@ -23,6 +23,14 @@ export class AddMemberDto {
   @IsIn(['PROJECT_MEMBER', 'AUDITOR']) role!: 'PROJECT_MEMBER' | 'AUDITOR';
 }
 
+export class TransferOwnerDto {
+  @IsUUID() new_owner_user_id!: string;
+}
+
+export class UpdateProjectStatusDto {
+  @IsIn(['ACTIVE', 'DISABLED']) status!: 'ACTIVE' | 'DISABLED';
+}
+
 export class CreateProjectTokenDto {
   @IsString() @MinLength(2) @MaxLength(128) name!: string;
   @IsISO8601({ strict: true }) expires_at!: string;

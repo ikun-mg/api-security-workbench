@@ -96,6 +96,8 @@ Windows 中文路径下不要使用并行 Compose 构建；本机 Docker Desktop
 
 一键本地代码校验使用 `pwsh -NoProfile -File scripts/verify.ps1`，常见秘密模式检查使用 `pwsh -NoProfile -File scripts/secret-scan.ps1`。真实上游仍保持关闭。
 
+第 03 轮访问控制回归使用 `scripts/verify-round03-access.ps1`。运行前只通过进程环境变量 `ROUND03_ADMIN_SESSION` 注入一个已完成近期复验的本地管理员会话；脚本不保存或输出该令牌，并会创建唯一的测试用户和已停用测试项目。
+
 ## 完成状态说明
 
 文档中的“必须”“应当”和验收条件描述的是目标基线，不表示当前已经实现。实际状态以需求追踪矩阵、测试结果、证据索引和迭代日志共同为准。

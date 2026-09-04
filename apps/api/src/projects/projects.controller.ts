@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Put, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Post, Put, Req, UseGuards } from '@nestjs/common';
 import type { Request } from 'express';
 import { UserAuthGuard } from '../auth/user-auth.guard.js';
 import {
@@ -6,6 +6,8 @@ import {
   CreatePolicyDto,
   CreateProjectDto,
   CreateProjectTokenDto,
+  TransferOwnerDto,
+  UpdateProjectStatusDto,
   UpsertUpstreamDto,
 } from './projects.dto.js';
 import { ProjectsService } from './projects.service.js';
@@ -20,24 +22,66 @@ export class ProjectsController {
     return this.projectsService.createProject(request.auth!, input, request.requestId);
   }
 
+  @Get()
+  list(@Req() request: Request) {
+    return this.projectsService.listProjects(request.auth!, request.requestId);
+  }
+
   @Get(':projectId')
-  get(@Req() request: Request, @Param('projectId') projectId: string) {
+  get(@Req() request: Request, @Param('projectId', ParseUUIDPipe) projectId: string) {
     return this.projectsService.getProject(request.auth!, projectId, request.requestId);
+  }
+
+  @Put(':projectId/status')
+  updateStatus(
+    @Req() request: Request,
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Body() input: UpdateProjectStatusDto,
+  ) {
+    return this.projectsService.updateProjectStatus(request.auth!, projectId, input, request.requestId);
+  }
+
+  @Get(':projectId/members')
+  listMembers(@Req() request: Request, @Param('projectId', ParseUUIDPipe) projectId: string) {
+    return this.projectsService.listMembers(request.auth!, projectId);
   }
 
   @Post(':projectId/members')
   addMember(
     @Req() request: Request,
-    @Param('projectId') projectId: string,
+    @Param('projectId', ParseUUIDPipe) projectId: string,
     @Body() input: AddMemberDto,
   ) {
     return this.projectsService.addMember(request.auth!, projectId, input, request.requestId);
   }
 
+  @Delete(':projectId/members/:userId')
+  removeMember(
+    @Req() request: Request,
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Param('userId', ParseUUIDPipe) userId: string,
+  ) {
+    return this.projectsService.removeMember(request.auth!, projectId, userId, request.requestId);
+  }
+
+  @Post(':projectId/owner-transfer')
+  transferOwner(
+    @Req() request: Request,
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Body() input: TransferOwnerDto,
+  ) {
+    return this.projectsService.transferOwner(request.auth!, projectId, input, request.requestId);
+  }
+
+  @Get(':projectId/audit-events')
+  listAuditEvents(@Req() request: Request, @Param('projectId', ParseUUIDPipe) projectId: string) {
+    return this.projectsService.listAuditEvents(request.auth!, projectId, request.requestId);
+  }
+
   @Post(':projectId/tokens')
   issueToken(
     @Req() request: Request,
-    @Param('projectId') projectId: string,
+    @Param('projectId', ParseUUIDPipe) projectId: string,
     @Body() input: CreateProjectTokenDto,
   ) {
     return this.projectsService.issueProjectToken(request.auth!, projectId, input, request.requestId);
@@ -46,8 +90,8 @@ export class ProjectsController {
   @Post(':projectId/tokens/:tokenId/revoke')
   revokeToken(
     @Req() request: Request,
-    @Param('projectId') projectId: string,
-    @Param('tokenId') tokenId: string,
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Param('tokenId', ParseUUIDPipe) tokenId: string,
   ) {
     return this.projectsService.revokeProjectToken(request.auth!, projectId, tokenId, request.requestId);
   }
@@ -55,7 +99,7 @@ export class ProjectsController {
   @Put(':projectId/upstream')
   upsertUpstream(
     @Req() request: Request,
-    @Param('projectId') projectId: string,
+    @Param('projectId', ParseUUIDPipe) projectId: string,
     @Body() input: UpsertUpstreamDto,
   ) {
     return this.projectsService.upsertUpstream(request.auth!, projectId, input, request.requestId);
@@ -64,7 +108,7 @@ export class ProjectsController {
   @Post(':projectId/policies')
   createPolicy(
     @Req() request: Request,
-    @Param('projectId') projectId: string,
+    @Param('projectId', ParseUUIDPipe) projectId: string,
     @Body() input: CreatePolicyDto,
   ) {
     return this.projectsService.createPolicy(request.auth!, projectId, input, request.requestId);

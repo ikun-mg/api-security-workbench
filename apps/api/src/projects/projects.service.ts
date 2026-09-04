@@ -21,6 +21,8 @@ import type {
   CreatePolicyDto,
   CreateProjectDto,
   CreateProjectTokenDto,
+  TransferOwnerDto,
+  UpdateProjectStatusDto,
   UpsertUpstreamDto,
 } from './projects.dto.js';
 
@@ -67,6 +69,21 @@ export class ProjectsService {
     });
   }
 
+  async listProjects(context: AuthContext, requestId: string) {
+    if (context.user.systemRole === 'SYSTEM_ADMIN') {
+      const rows = (await this.projects.find({ order: { createdAt: 'DESC' } })).map(publicProject);
+      await this.audit(this.auditEvents, context, requestId, 'PROJECT_LIST_ALL', 'PROJECT_COLLECTION', null, null);
+      return rows;
+    }
+    const rows = await this.projects
+      .createQueryBuilder('project')
+      .innerJoin(MembershipEntity, 'membership', 'membership.project_id = project.id')
+      .where('membership.user_id = :userId', { userId: context.user.id })
+      .orderBy('project.created_at', 'DESC')
+      .getMany();
+    return rows.map(publicProject);
+  }
+
   async getProject(context: AuthContext, projectId: string, requestId: string) {
     const project = await this.projects.findOneBy({ id: projectId });
     if (!project) throw new NotFoundException('Resource not found');
@@ -78,6 +95,32 @@ export class ProjectsService {
       }
     }
     return publicProject(project);
+  }
+
+  async updateProjectStatus(
+    context: AuthContext,
+    projectId: string,
+    input: UpdateProjectStatusDto,
+    requestId: string,
+  ) {
+    this.requireSystemAdmin(context);
+    this.authService.requireRecentReauthentication(context);
+    const project = await this.projects.findOneBy({ id: projectId });
+    if (!project) throw new NotFoundException('Resource not found');
+    if (project.status !== input.status) {
+      project.status = input.status;
+      await this.dataSource.transaction(async (manager) => {
+        await manager.save(project);
+        await this.audit(manager.getRepository(AuditEventEntity), context, requestId, 'PROJECT_STATUS_UPDATE', 'PROJECT', project.id, project.id);
+      });
+    }
+    return publicProject(project);
+  }
+
+  async listMembers(context: AuthContext, projectId: string) {
+    await this.requireProjectReader(context, projectId);
+    const rows = await this.memberships.find({ where: { projectId }, order: { createdAt: 'ASC' } });
+    return rows.map(publicMembership);
   }
 
   async addMember(context: AuthContext, projectId: string, input: AddMemberDto, requestId: string) {
@@ -96,6 +139,73 @@ export class ProjectsService {
     await this.memberships.save(membership);
     await this.audit(this.auditEvents, context, requestId, 'MEMBERSHIP_UPSERT', 'MEMBERSHIP', membership.id, projectId);
     return { id: membership.id, project_id: projectId, user_id: user.id, role: membership.role };
+  }
+
+  async removeMember(context: AuthContext, projectId: string, userId: string, requestId: string) {
+    await this.requireProjectManager(context, projectId);
+    const membership = await this.memberships.findOneBy({ projectId, userId });
+    if (!membership) throw new NotFoundException('Resource not found');
+    if (membership.role === 'PROJECT_OWNER') {
+      throw new ForbiddenException('Transfer project ownership before removing the owner');
+    }
+    await this.dataSource.transaction(async (manager) => {
+      await manager.delete(MembershipEntity, { id: membership.id });
+      await this.audit(manager.getRepository(AuditEventEntity), context, requestId, 'MEMBERSHIP_REMOVE', 'MEMBERSHIP', membership.id, projectId);
+    });
+    return { id: membership.id, removed: true };
+  }
+
+  async transferOwner(context: AuthContext, projectId: string, input: TransferOwnerDto, requestId: string) {
+    await this.requireProjectManager(context, projectId);
+    this.authService.requireRecentReauthentication(context);
+    const targetUser = await this.users.findOneBy({ id: input.new_owner_user_id, status: 'ACTIVE' });
+    if (!targetUser) throw new NotFoundException('Resource not found');
+    return this.dataSource.transaction('SERIALIZABLE', async (manager) => {
+      await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [projectId]);
+      const currentOwner = await manager.findOneBy(MembershipEntity, { projectId, role: 'PROJECT_OWNER' });
+      if (!currentOwner) throw new NotFoundException('Resource not found');
+      if (currentOwner.userId === targetUser.id) return publicMembership(currentOwner);
+      let target = await manager.findOneBy(MembershipEntity, { projectId, userId: targetUser.id });
+      target ??= manager.create(MembershipEntity, {
+        id: randomUUID(),
+        projectId,
+        userId: targetUser.id,
+        createdBy: context.user.id,
+      });
+      currentOwner.role = 'PROJECT_MEMBER';
+      target.role = 'PROJECT_OWNER';
+      await manager.save([currentOwner, target]);
+      await this.audit(manager.getRepository(AuditEventEntity), context, requestId, 'PROJECT_OWNER_TRANSFER', 'MEMBERSHIP', target.id, projectId);
+      return publicMembership(target);
+    });
+  }
+
+  async listAuditEvents(context: AuthContext, projectId: string, requestId: string) {
+    await this.assertActiveProject(projectId);
+    if (context.user.systemRole !== 'SYSTEM_ADMIN') {
+      const membership = await this.memberships.findOneBy({ projectId, userId: context.user.id });
+      if (!membership || !['PROJECT_OWNER', 'AUDITOR'].includes(membership.role)) {
+        await this.auditDenied(context, requestId, 'AUDIT_READ', 'PROJECT', projectId, projectId);
+        throw new NotFoundException('Resource not found');
+      }
+    }
+    const events = await this.auditEvents.find({
+      where: { projectId },
+      order: { createdAt: 'DESC' },
+      take: 100,
+    });
+    await this.audit(this.auditEvents, context, requestId, 'AUDIT_READ', 'PROJECT', projectId, projectId);
+    return events.map((event) => ({
+      id: event.id,
+      project_id: event.projectId,
+      actor_user_id: event.actorUserId,
+      request_id: event.requestId,
+      action: event.action,
+      outcome: event.outcome,
+      resource_type: event.resourceType,
+      resource_id: event.resourceId,
+      created_at: event.createdAt,
+    }));
   }
 
   async issueProjectToken(
@@ -231,6 +341,13 @@ export class ProjectsService {
     if (membership?.role !== 'PROJECT_OWNER') throw new NotFoundException('Resource not found');
   }
 
+  private async requireProjectReader(context: AuthContext, projectId: string): Promise<void> {
+    await this.assertActiveProject(projectId);
+    if (context.user.systemRole === 'SYSTEM_ADMIN') return;
+    const membership = await this.memberships.findOneBy({ projectId, userId: context.user.id });
+    if (!membership) throw new NotFoundException('Resource not found');
+  }
+
   private async assertActiveProject(projectId: string): Promise<void> {
     const project = await this.projects.findOneBy({ id: projectId, status: 'ACTIVE' });
     if (!project) throw new NotFoundException('Resource not found');
@@ -242,7 +359,7 @@ export class ProjectsService {
     requestId: string,
     action: string,
     resourceType: string,
-    resourceId: string,
+    resourceId: string | null,
     projectId: string | null,
   ): Promise<void> {
     await repository.save(
@@ -305,6 +422,16 @@ function publicPolicy(policy: PolicyVersionEntity) {
     max_concurrency: policy.maxConcurrency,
     max_input_chars: policy.maxInputChars,
     effective_at: policy.effectiveAt,
+  };
+}
+
+function publicMembership(membership: MembershipEntity) {
+  return {
+    id: membership.id,
+    project_id: membership.projectId,
+    user_id: membership.userId,
+    role: membership.role,
+    created_at: membership.createdAt,
   };
 }
 
