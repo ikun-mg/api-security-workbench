@@ -1,6 +1,8 @@
 import 'reflect-metadata';
 import { DataSource } from 'typeorm';
 import { InitialFoundation1760000000000 } from './migrations/1760000000000-initial-foundation.js';
+import { AccessFoundation1760100000000 } from './migrations/1760100000000-access-foundation.js';
+import { ACCESS_ENTITIES } from '../access/access.entities.js';
 
 const databaseUrl =
   process.env.DATABASE_URL ??
@@ -12,8 +14,8 @@ const dataSource = new DataSource({
   ssl: process.env.DATABASE_SSL === 'true' ? { rejectUnauthorized: true } : false,
   synchronize: false,
   logging: false,
-  entities: [],
-  migrations: [InitialFoundation1760000000000],
+  entities: ACCESS_ENTITIES,
+  migrations: [InitialFoundation1760000000000, AccessFoundation1760100000000],
 });
 
 export default dataSource;

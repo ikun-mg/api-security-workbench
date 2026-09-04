@@ -1,0 +1,27 @@
+import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { ProjectEntity, ProjectTokenEntity } from '../access/access.entities.js';
+import { getEnvironment } from '../config/environment.js';
+import { tokenDigest } from '../security/secrets.js';
+import type { ProjectTokenContext } from './project-token.context.js';
+
+@Injectable()
+export class ProjectTokenAuthService {
+  constructor(
+    @InjectRepository(ProjectTokenEntity) private readonly tokens: Repository<ProjectTokenEntity>,
+    @InjectRepository(ProjectEntity) private readonly projects: Repository<ProjectEntity>,
+  ) {}
+
+  async authenticate(token: string): Promise<ProjectTokenContext> {
+    const entity = await this.tokens.findOneBy({
+      tokenDigest: tokenDigest(token, getEnvironment().tokenPepper),
+    });
+    if (!entity || entity.revokedAt || entity.expiresAt.getTime() <= Date.now()) {
+      throw new UnauthorizedException('Invalid project token');
+    }
+    const project = await this.projects.findOneBy({ id: entity.projectId, status: 'ACTIVE' });
+    if (!project) throw new UnauthorizedException('Invalid project token');
+    return { project, token: entity };
+  }
+}

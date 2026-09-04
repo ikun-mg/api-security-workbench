@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { getEnvironment } from '../config/environment.js';
+import { ACCESS_ENTITIES } from '../access/access.entities.js';
 
 const environment = getEnvironment();
 
@@ -12,6 +13,7 @@ const environment = getEnvironment();
           url: environment.databaseUrl,
           ssl: environment.databaseSsl ? { rejectUnauthorized: true } : false,
           autoLoadEntities: true,
+          entities: ACCESS_ENTITIES,
           synchronize: false,
           logging: false,
         }),

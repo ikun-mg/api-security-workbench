@@ -7,13 +7,20 @@ COPY apps/web/package.json apps/web/package.json
 RUN npm ci --no-audit --no-fund
 COPY apps/api apps/api
 RUN npm run build --workspace @secure-gateway/api \
-    && cp -R apps/api/dist /tmp/api-dist \
-    && npm prune --omit=dev
+    && cp -R apps/api/dist /tmp/api-dist
+
+FROM node:24.13.0-bookworm-slim AS production-dependencies
+WORKDIR /workspace
+COPY package.json package-lock.json ./
+COPY apps/api/package.json apps/api/package.json
+COPY apps/harness/package.json apps/harness/package.json
+COPY apps/web/package.json apps/web/package.json
+RUN npm ci --omit=dev --no-audit --no-fund
 
 FROM node:24.13.0-bookworm-slim AS runtime
 ENV NODE_ENV=production
 WORKDIR /workspace
-COPY --from=build /workspace/node_modules ./node_modules
+COPY --from=production-dependencies /workspace/node_modules ./node_modules
 COPY --from=build /workspace/package.json ./package.json
 COPY --from=build /workspace/apps/api/package.json ./apps/api/package.json
 COPY --from=build /tmp/api-dist ./apps/api/dist

@@ -1,0 +1,265 @@
+import {
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
+import { randomUUID, timingSafeEqual } from 'node:crypto';
+import { DataSource, Repository } from 'typeorm';
+import {
+  AuditEventEntity,
+  MembershipEntity,
+  UserEntity,
+  UserSessionEntity,
+} from '../access/access.entities.js';
+import { getEnvironment } from '../config/environment.js';
+import {
+  decryptValue,
+  encryptValue,
+  hashPassword,
+  issueOpaqueToken,
+  tokenDigest,
+  verifyPassword,
+} from '../security/secrets.js';
+import { buildTotpUri, issueTotpSecret, verifyTotp } from '../security/totp.js';
+import type { AuthContext } from './auth.context.js';
+import type { BootstrapDto, CreateUserDto, LoginDto, ReauthenticateDto } from './auth.dto.js';
+
+@Injectable()
+export class AuthService {
+  constructor(
+    @InjectRepository(UserEntity) private readonly users: Repository<UserEntity>,
+    @InjectRepository(UserSessionEntity) private readonly sessions: Repository<UserSessionEntity>,
+    @InjectRepository(MembershipEntity) private readonly memberships: Repository<MembershipEntity>,
+    @InjectDataSource() private readonly dataSource: DataSource,
+  ) {}
+
+  async bootstrap(input: BootstrapDto, presentedToken: string, requestId: string) {
+    const environment = getEnvironment();
+    if (!environment.bootstrapEnabled || !environment.bootstrapToken) {
+      throw new ForbiddenException('Bootstrap is disabled');
+    }
+    const expected = tokenDigest(environment.bootstrapToken, environment.tokenPepper);
+    const presented = tokenDigest(presentedToken, environment.tokenPepper);
+    if (!timingSafeEqual(expected, presented)) {
+      throw new ForbiddenException('Bootstrap is not permitted');
+    }
+    enforceStrongPassword(input.password);
+
+    return this.dataSource.transaction('SERIALIZABLE', async (manager) => {
+      await manager.query('SELECT pg_advisory_xact_lock($1)', [73003001]);
+      if ((await manager.count(UserEntity)) !== 0) {
+        throw new ConflictException('System is already initialized');
+      }
+      const user = manager.create(UserEntity, {
+        id: randomUUID(),
+        email: normalizeEmail(input.email),
+        passwordHash: await hashPassword(input.password),
+        status: 'ACTIVE',
+        systemRole: 'SYSTEM_ADMIN',
+        mfaCiphertext: null,
+        mfaNonce: null,
+        mfaAuthTag: null,
+        mfaConfirmedAt: null,
+        mfaLastStep: null,
+      });
+      await manager.save(user);
+      await manager.save(
+        manager.create(AuditEventEntity, {
+          id: randomUUID(),
+          projectId: null,
+          actorUserId: user.id,
+          requestId,
+          action: 'SYSTEM_BOOTSTRAP',
+          outcome: 'SUCCESS',
+          resourceType: 'USER',
+          resourceId: user.id,
+          metadata: {},
+        }),
+      );
+      return publicUser(user);
+    });
+  }
+
+  async login(input: LoginDto) {
+    const user = await this.users.findOneBy({ email: normalizeEmail(input.email) });
+    if (!user) {
+      await hashPassword(input.password);
+      throw new UnauthorizedException('Invalid credentials');
+    }
+    if (!(await verifyPassword(input.password, user.passwordHash)) || user.status !== 'ACTIVE') {
+      throw new UnauthorizedException('Invalid credentials');
+    }
+    if (user.mfaConfirmedAt) {
+      const step = input.otp ? verifyTotp(this.readMfaSecret(user), input.otp) : null;
+      if (step === null) throw new UnauthorizedException('Invalid credentials');
+      const update = await this.users
+        .createQueryBuilder()
+        .update(UserEntity)
+        .set({ mfaLastStep: String(step) })
+        .where('id = :id', { id: user.id })
+        .andWhere('(mfa_last_step IS NULL OR mfa_last_step < :step)', { step })
+        .execute();
+      if (update.affected !== 1) throw new UnauthorizedException('Invalid credentials');
+    }
+    const token = issueOpaqueToken('usr');
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + getEnvironment().userSessionTtlMinutes * 60_000);
+    await this.sessions.save(
+      this.sessions.create({
+        id: randomUUID(),
+        userId: user.id,
+        tokenDigest: tokenDigest(token, getEnvironment().tokenPepper),
+        expiresAt,
+        revokedAt: null,
+        reauthenticatedAt: null,
+        lastSeenAt: now,
+      }),
+    );
+    return { token, token_type: 'Bearer', expires_at: expiresAt.toISOString() };
+  }
+
+  async createUser(context: AuthContext, input: CreateUserDto, requestId: string) {
+    if (context.user.systemRole !== 'SYSTEM_ADMIN') {
+      throw new ForbiddenException('Operation is not permitted');
+    }
+    this.requireRecentReauthentication(context);
+    enforceStrongPassword(input.password);
+    const passwordHash = await hashPassword(input.password);
+    return this.dataSource.transaction(async (manager) => {
+      const user = manager.create(UserEntity, {
+        id: randomUUID(),
+        email: normalizeEmail(input.email),
+        passwordHash,
+        status: 'ACTIVE',
+        systemRole: 'NONE',
+        mfaCiphertext: null,
+        mfaNonce: null,
+        mfaAuthTag: null,
+        mfaConfirmedAt: null,
+        mfaLastStep: null,
+      });
+      await manager.save(user);
+      await manager.save(
+        manager.create(AuditEventEntity, {
+          id: randomUUID(),
+          projectId: null,
+          actorUserId: context.user.id,
+          requestId,
+          action: 'USER_CREATE',
+          outcome: 'SUCCESS',
+          resourceType: 'USER',
+          resourceId: user.id,
+          metadata: {},
+        }),
+      );
+      return publicUser(user);
+    });
+  }
+
+  async authenticate(token: string): Promise<AuthContext> {
+    const digest = tokenDigest(token, getEnvironment().tokenPepper);
+    const session = await this.sessions.findOneBy({ tokenDigest: digest });
+    if (!session || session.revokedAt || session.expiresAt.getTime() <= Date.now()) {
+      throw new UnauthorizedException('Invalid session');
+    }
+    const user = await this.users.findOneBy({ id: session.userId });
+    if (!user || user.status !== 'ACTIVE') throw new UnauthorizedException('Invalid session');
+    session.lastSeenAt = new Date();
+    await this.sessions.save(session);
+    return { user, session };
+  }
+
+  async me(context: AuthContext) {
+    const memberships = await this.memberships.findBy({ userId: context.user.id });
+    return {
+      ...publicUser(context.user),
+      memberships: memberships.map(({ projectId, role }) => ({ project_id: projectId, role })),
+    };
+  }
+
+  async enrollMfa(context: AuthContext) {
+    const secret = issueTotpSecret();
+    const encrypted = encryptValue(secret, getEnvironment().credentialMasterKey);
+    Object.assign(context.user, {
+      mfaCiphertext: encrypted.ciphertext,
+      mfaNonce: encrypted.nonce,
+      mfaAuthTag: encrypted.authTag,
+      mfaConfirmedAt: null,
+      mfaLastStep: null,
+    });
+    await this.users.save(context.user);
+    return { secret, otpauth_uri: buildTotpUri(context.user.email, secret) };
+  }
+
+  async confirmMfa(context: AuthContext, code: string) {
+    const step = verifyTotp(this.readMfaSecret(context.user), code);
+    if (step === null) throw new UnauthorizedException('Invalid MFA code');
+    context.user.mfaConfirmedAt = new Date();
+    context.user.mfaLastStep = String(step);
+    await this.users.save(context.user);
+    return { mfa_enabled: true, confirmed_at: context.user.mfaConfirmedAt.toISOString() };
+  }
+
+  async reauthenticate(context: AuthContext, input: ReauthenticateDto) {
+    if (!context.user.mfaConfirmedAt) throw new ForbiddenException('MFA is required');
+    const passwordValid = await verifyPassword(input.password, context.user.passwordHash);
+    const step = verifyTotp(this.readMfaSecret(context.user), input.otp);
+    if (!passwordValid || step === null) {
+      throw new UnauthorizedException('Invalid credentials');
+    }
+    const update = await this.users
+      .createQueryBuilder()
+      .update(UserEntity)
+      .set({ mfaLastStep: String(step) })
+      .where('id = :id', { id: context.user.id })
+      .andWhere('(mfa_last_step IS NULL OR mfa_last_step < :step)', { step })
+      .execute();
+    if (update.affected !== 1) throw new UnauthorizedException('Invalid credentials');
+    context.session.reauthenticatedAt = new Date();
+    await this.sessions.save(context.session);
+    const expiresAt = new Date(
+      context.session.reauthenticatedAt.getTime() + getEnvironment().reauthWindowSeconds * 1000,
+    );
+    return { reauthenticated_until: expiresAt.toISOString() };
+  }
+
+  requireRecentReauthentication(context: AuthContext): void {
+    const timestamp = context.session.reauthenticatedAt?.getTime() ?? 0;
+    if (Date.now() - timestamp > getEnvironment().reauthWindowSeconds * 1000) {
+      throw new ForbiddenException('Recent reauthentication is required');
+    }
+  }
+
+  private readMfaSecret(user: UserEntity): string {
+    if (!user.mfaCiphertext || !user.mfaNonce || !user.mfaAuthTag) {
+      throw new ForbiddenException('MFA enrollment is required');
+    }
+    return decryptValue(
+      { ciphertext: user.mfaCiphertext, nonce: user.mfaNonce, authTag: user.mfaAuthTag },
+      getEnvironment().credentialMasterKey,
+    );
+  }
+}
+
+function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
+function enforceStrongPassword(password: string): void {
+  const categories = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].filter((pattern) => pattern.test(password));
+  if (password.length < 14 || categories.length < 3) {
+    throw new ForbiddenException('Password does not meet strength requirements');
+  }
+}
+
+function publicUser(user: UserEntity) {
+  return {
+    id: user.id,
+    email: user.email,
+    status: user.status,
+    system_role: user.systemRole,
+    mfa_enabled: Boolean(user.mfaConfirmedAt),
+  };
+}

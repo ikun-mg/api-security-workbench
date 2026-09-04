@@ -34,6 +34,10 @@ services:
       JWT_SECRET: ${JWT_SECRET:-local-compose-jwt-secret-at-least-32-chars}
       TOKEN_PEPPER: ${TOKEN_PEPPER:-local-compose-token-pepper-at-least-32}
       CREDENTIAL_MASTER_KEY: ${CREDENTIAL_MASTER_KEY:-BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=}
+      BOOTSTRAP_ENABLED: ${BOOTSTRAP_ENABLED:-false}
+      BOOTSTRAP_TOKEN: ${BOOTSTRAP_TOKEN:-}
+      USER_SESSION_TTL_MINUTES: 480
+      REAUTH_WINDOW_SECONDS: 300
       UPSTREAM_MODE: harness
       HARNESS_BASE_URL: http://harness:4100
     depends_on:
@@ -54,6 +58,20 @@ services:
       postgres:
         condition: service_healthy
     networks: [authority]
+
+  api-secondary:
+    image: api-security-control-api:latest
+    profiles: [multi-instance]
+    environment:
+      <<: *api-environment
+      APP_ROLE: api
+      APP_INSTANCE_ID: compose-api-2
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:3001:3000"
+    networks: [authority, edge]
 
   migrate:
     image: api-security-control-api:latest

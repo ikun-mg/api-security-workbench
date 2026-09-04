@@ -10,6 +10,12 @@ export interface Environment {
   databaseEnabled: boolean;
   databaseUrl?: string;
   databaseSsl: boolean;
+  tokenPepper: string;
+  credentialMasterKey: string;
+  bootstrapEnabled: boolean;
+  bootstrapToken?: string;
+  userSessionTtlMinutes: number;
+  reauthWindowSeconds: number;
 }
 
 function requiredSecret(
@@ -31,6 +37,9 @@ export function validateEnvironment(
   const port = Number(env.PORT ?? 3000);
   const role = String(env.APP_ROLE ?? 'api');
   const databaseEnabled = String(env.DATABASE_ENABLED ?? 'true') !== 'false';
+  const bootstrapEnabled = String(env.BOOTSTRAP_ENABLED ?? 'false') === 'true';
+  const sessionTtl = Number(env.USER_SESSION_TTL_MINUTES ?? 480);
+  const reauthWindow = Number(env.REAUTH_WINDOW_SECONDS ?? 300);
 
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
     throw new Error('PORT must be an integer between 1 and 65535');
@@ -41,6 +50,12 @@ export function validateEnvironment(
   if (databaseEnabled && !String(env.DATABASE_URL ?? '').startsWith('postgres')) {
     throw new Error('DATABASE_URL must be a PostgreSQL URL');
   }
+  if (!Number.isInteger(sessionTtl) || sessionTtl < 5 || sessionTtl > 1440) {
+    throw new Error('USER_SESSION_TTL_MINUTES must be between 5 and 1440');
+  }
+  if (!Number.isInteger(reauthWindow) || reauthWindow < 60 || reauthWindow > 900) {
+    throw new Error('REAUTH_WINDOW_SECONDS must be between 60 and 900');
+  }
 
   requiredSecret(env, 'JWT_SECRET');
   requiredSecret(env, 'TOKEN_PEPPER');
@@ -49,6 +64,7 @@ export function validateEnvironment(
   if (decodedKey.length !== 32) {
     throw new Error('CREDENTIAL_MASTER_KEY must encode exactly 32 bytes');
   }
+  if (bootstrapEnabled) requiredSecret(env, 'BOOTSTRAP_TOKEN');
 
   return {
     ...env,
@@ -56,6 +72,9 @@ export function validateEnvironment(
     APP_ROLE: role,
     PORT: String(port),
     DATABASE_ENABLED: String(databaseEnabled),
+    BOOTSTRAP_ENABLED: String(bootstrapEnabled),
+    USER_SESSION_TTL_MINUTES: String(sessionTtl),
+    REAUTH_WINDOW_SECONDS: String(reauthWindow),
   };
 }
 
@@ -73,5 +92,11 @@ export function getEnvironment(): Environment {
     databaseEnabled: process.env.DATABASE_ENABLED !== 'false',
     databaseUrl: process.env.DATABASE_URL,
     databaseSsl: process.env.DATABASE_SSL === 'true',
+    tokenPepper: process.env.TOKEN_PEPPER ?? '',
+    credentialMasterKey: process.env.CREDENTIAL_MASTER_KEY ?? '',
+    bootstrapEnabled: process.env.BOOTSTRAP_ENABLED === 'true',
+    bootstrapToken: process.env.BOOTSTRAP_TOKEN,
+    userSessionTtlMinutes: Number(process.env.USER_SESSION_TTL_MINUTES ?? 480),
+    reauthWindowSeconds: Number(process.env.REAUTH_WINDOW_SECONDS ?? 300),
   };
 }
