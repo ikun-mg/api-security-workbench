@@ -127,7 +127,7 @@ export class ProjectsService {
   }
 
   async addMember(context: AuthContext, projectId: string, input: AddMemberDto, requestId: string) {
-    await this.requireProjectManager(context, projectId);
+    await this.requireProjectManager(context, projectId, requestId, 'MEMBERSHIP_UPSERT');
     this.authService.requireRecentReauthentication(context);
     const user = await this.users.findOneBy({ id: input.user_id, status: 'ACTIVE' });
     if (!user) throw new NotFoundException('Resource not found');
@@ -145,7 +145,7 @@ export class ProjectsService {
   }
 
   async removeMember(context: AuthContext, projectId: string, userId: string, requestId: string) {
-    await this.requireProjectManager(context, projectId);
+    await this.requireProjectManager(context, projectId, requestId, 'MEMBERSHIP_REMOVE');
     const membership = await this.memberships.findOneBy({ projectId, userId });
     if (!membership) throw new NotFoundException('Resource not found');
     if (membership.role === 'PROJECT_OWNER') {
@@ -159,7 +159,7 @@ export class ProjectsService {
   }
 
   async transferOwner(context: AuthContext, projectId: string, input: TransferOwnerDto, requestId: string) {
-    await this.requireProjectManager(context, projectId);
+    await this.requireProjectManager(context, projectId, requestId, 'PROJECT_OWNER_TRANSFER');
     this.authService.requireRecentReauthentication(context);
     const targetUser = await this.users.findOneBy({ id: input.new_owner_user_id, status: 'ACTIVE' });
     if (!targetUser) throw new NotFoundException('Resource not found');
@@ -217,7 +217,7 @@ export class ProjectsService {
     input: CreateProjectTokenDto,
     requestId: string,
   ) {
-    await this.requireProjectManager(context, projectId);
+    await this.requireProjectManager(context, projectId, requestId, 'PROJECT_TOKEN_ISSUE');
     this.authService.requireRecentReauthentication(context);
     const expiresAt = new Date(input.expires_at);
     if (expiresAt.getTime() <= Date.now() || expiresAt.getTime() > Date.now() + 366 * 86_400_000) {
@@ -259,7 +259,7 @@ export class ProjectsService {
     input: UpdateProjectTokenStatusDto,
     requestId: string,
   ) {
-    await this.requireProjectManager(context, projectId);
+    await this.requireProjectManager(context, projectId, requestId, 'PROJECT_TOKEN_STATUS_UPDATE');
     this.authService.requireRecentReauthentication(context);
     const entity = await this.projectTokens.findOneBy({ id: tokenId, projectId });
     if (!entity || entity.revokedAt) throw new NotFoundException('Resource not found');
@@ -280,7 +280,7 @@ export class ProjectsService {
     input: CreateProjectTokenDto,
     requestId: string,
   ) {
-    await this.requireProjectManager(context, projectId);
+    await this.requireProjectManager(context, projectId, requestId, 'PROJECT_TOKEN_ROTATE');
     this.authService.requireRecentReauthentication(context);
     const expiresAt = this.parseTokenExpiry(input.expires_at);
     return this.dataSource.transaction('SERIALIZABLE', async (manager) => {
@@ -309,7 +309,7 @@ export class ProjectsService {
   }
 
   async revokeProjectToken(context: AuthContext, projectId: string, tokenId: string, requestId: string) {
-    await this.requireProjectManager(context, projectId);
+    await this.requireProjectManager(context, projectId, requestId, 'PROJECT_TOKEN_REVOKE');
     const entity = await this.projectTokens.findOneBy({ id: tokenId, projectId });
     if (!entity) throw new NotFoundException('Resource not found');
     if (!entity.revokedAt) {
@@ -367,7 +367,7 @@ export class ProjectsService {
   }
 
   async probeUpstream(context: AuthContext, projectId: string, requestId: string) {
-    await this.requireProjectManager(context, projectId);
+    await this.requireProjectManager(context, projectId, requestId, 'UPSTREAM_PROBE');
     this.authService.requireRecentReauthentication(context);
     const upstream = await this.upstreams.findOneBy({ projectId, kind: 'OPENAI_RESPONSES', status: 'ACTIVE' });
     if (!upstream) throw new NotFoundException('Resource not found');
@@ -431,7 +431,7 @@ export class ProjectsService {
   }
 
   async createPolicy(context: AuthContext, projectId: string, input: CreatePolicyDto, requestId: string) {
-    await this.requireProjectManager(context, projectId);
+    await this.requireProjectManager(context, projectId, requestId, 'POLICY_CREATE');
     this.authService.requireRecentReauthentication(context);
     return this.dataSource.transaction('SERIALIZABLE', async (manager) => {
       await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [projectId]);
@@ -463,11 +463,19 @@ export class ProjectsService {
     }
   }
 
-  private async requireProjectManager(context: AuthContext, projectId: string): Promise<void> {
+  private async requireProjectManager(
+    context: AuthContext,
+    projectId: string,
+    requestId: string,
+    action: string,
+  ): Promise<void> {
     await this.assertActiveProject(projectId);
     if (context.user.systemRole === 'SYSTEM_ADMIN') return;
     const membership = await this.memberships.findOneBy({ projectId, userId: context.user.id });
-    if (membership?.role !== 'PROJECT_OWNER') throw new NotFoundException('Resource not found');
+    if (membership?.role !== 'PROJECT_OWNER') {
+      await this.auditDenied(context, requestId, action, 'PROJECT', projectId, projectId);
+      throw new NotFoundException('Resource not found');
+    }
   }
 
   private async requireProjectReader(context: AuthContext, projectId: string): Promise<void> {

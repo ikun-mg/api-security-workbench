@@ -28,6 +28,12 @@ export class AuthController {
     return this.authService.me(request.auth!);
   }
 
+  @Post('logout')
+  @UseGuards(UserAuthGuard)
+  logout(@Req() request: Request) {
+    return this.authService.logout(request.auth!, request.requestId);
+  }
+
   @Post('mfa/enroll')
   @UseGuards(UserAuthGuard)
   enrollMfa(@Req() request: Request) {

@@ -232,6 +232,33 @@ export class AuthService {
     };
   }
 
+  async logout(context: AuthContext, requestId: string) {
+    const revokedAt = new Date();
+    await this.dataSource.transaction(async (manager) => {
+      await manager
+        .createQueryBuilder()
+        .update(UserSessionEntity)
+        .set({ revokedAt })
+        .where('id = :id', { id: context.session.id })
+        .andWhere('revoked_at IS NULL')
+        .execute();
+      await manager.save(
+        manager.create(AuditEventEntity, {
+          id: randomUUID(),
+          projectId: null,
+          actorUserId: context.user.id,
+          requestId,
+          action: 'USER_SESSION_REVOKE',
+          outcome: 'SUCCESS',
+          resourceType: 'USER_SESSION',
+          resourceId: context.session.id,
+          metadata: {},
+        }),
+      );
+    });
+    return { revoked: true };
+  }
+
   async enrollMfa(context: AuthContext) {
     if (context.user.mfaConfirmedAt) {
       throw new ConflictException('MFA is already enabled');

@@ -35,6 +35,13 @@ function Assert-Equal {
   }
 }
 
+function Measure-ResultCount {
+  param([object]$Value)
+  if ($null -eq $Value) { return 0 }
+  if ($Value -is [array]) { return $Value.Count }
+  return 1
+}
+
 $adminHeaders = @{ Authorization = "Bearer $($env:ROUND03_ADMIN_SESSION)" }
 $me = Invoke-Json -Method Get -Uri "$PrimaryUrl/auth/me" -Headers $adminHeaders
 $suffix = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
@@ -73,6 +80,46 @@ $auditorLogin = Invoke-Json -Method Post -Uri "$PrimaryUrl/auth/login" -Body @{
 }
 $ownerHeaders = @{ Authorization = "Bearer $($ownerLogin.token)" }
 $auditorHeaders = @{ Authorization = "Bearer $($auditorLogin.token)" }
+
+$isolatedProject = Invoke-Json -Method Post -Uri "$PrimaryUrl/projects" -Headers $adminHeaders -Body @{
+  slug = "isolated-$suffix"
+  name = 'Round 03 cross-project modification target'
+  owner_user_id = $me.id
+}
+$crossMember = Invoke-WebRequest -SkipHttpErrorCheck -Method Post -Uri "$PrimaryUrl/projects/$($isolatedProject.id)/members" -Headers $ownerHeaders -ContentType 'application/json' -Body (@{
+  user_id = $auditor.id
+  role = 'PROJECT_MEMBER'
+} | ConvertTo-Json)
+Assert-Equal -Actual ([int]$crossMember.StatusCode) -Expected 404 -Label 'Cross-project member modification'
+$crossToken = Invoke-WebRequest -SkipHttpErrorCheck -Method Post -Uri "$PrimaryUrl/projects/$($isolatedProject.id)/tokens" -Headers $ownerHeaders -ContentType 'application/json' -Body (@{
+  name = 'cross-project-denied'
+  expires_at = [DateTimeOffset]::UtcNow.AddDays(1).ToString('o')
+} | ConvertTo-Json)
+Assert-Equal -Actual ([int]$crossToken.StatusCode) -Expected 404 -Label 'Cross-project token issue'
+$crossPolicy = Invoke-WebRequest -SkipHttpErrorCheck -Method Post -Uri "$PrimaryUrl/projects/$($isolatedProject.id)/policies" -Headers $ownerHeaders -ContentType 'application/json' -Body (@{
+  allowed_endpoint = '/v1/responses'
+  allowed_model = 'gpt-4.1-mini-2025-04-14'
+  max_requests_per_minute = 60
+  max_concurrency = 4
+  max_input_chars = 4096
+} | ConvertTo-Json)
+Assert-Equal -Actual ([int]$crossPolicy.StatusCode) -Expected 404 -Label 'Cross-project policy modification'
+$crossRequestIds = @(
+  $crossMember.Headers['x-request-id'] | Select-Object -First 1
+  $crossToken.Headers['x-request-id'] | Select-Object -First 1
+  $crossPolicy.Headers['x-request-id'] | Select-Object -First 1
+)
+$isolatedAudit = @(Invoke-Json -Method Get -Uri "$PrimaryUrl/projects/$($isolatedProject.id)/audit-events" -Headers $adminHeaders)
+foreach ($requestId in $crossRequestIds) {
+  $deniedEvent = @($isolatedAudit | Where-Object { $_.request_id -eq $requestId -and $_.outcome -eq 'DENIED' })
+  if ($deniedEvent.Count -ne 1) { throw "Cross-project denial audit missing for request '$requestId'." }
+}
+$isolatedMembers = Invoke-Json -Method Get -Uri "$PrimaryUrl/projects/$($isolatedProject.id)/members" -Headers $adminHeaders
+$isolatedMemberCount = Measure-ResultCount -Value $isolatedMembers
+Assert-Equal -Actual $isolatedMemberCount -Expected 1 -Label 'Cross-project member side effect'
+$isolatedTokens = Invoke-Json -Method Get -Uri "$PrimaryUrl/projects/$($isolatedProject.id)/tokens" -Headers $adminHeaders
+$isolatedTokenCount = Measure-ResultCount -Value $isolatedTokens
+Assert-Equal -Actual $isolatedTokenCount -Expected 0 -Label 'Cross-project token side effect'
 
 $ownerProjects = @(Invoke-Json -Method Get -Uri "$PrimaryUrl/projects" -Headers $ownerHeaders)
 if ($ownerProjects.id -notcontains $project.id) { throw 'Project member cannot list the assigned project.' }
@@ -179,6 +226,11 @@ Assert-Equal -Actual ([int]$disabledUserSession.StatusCode) -Expected 401 -Label
 $selfDisable = Invoke-WebRequest -SkipHttpErrorCheck -Method Put -Uri "$PrimaryUrl/users/$($me.id)/status" -Headers $adminHeaders -ContentType 'application/json' -Body (@{ status = 'DISABLED' } | ConvertTo-Json)
 Assert-Equal -Actual ([int]$selfDisable.StatusCode) -Expected 403 -Label 'Administrator self-disable'
 
+$logout = Invoke-Json -Method Post -Uri "$PrimaryUrl/auth/logout" -Headers $ownerHeaders
+Assert-Equal -Actual $logout.revoked -Expected $true -Label 'Current session logout'
+$loggedOutSession = Invoke-WebRequest -SkipHttpErrorCheck -Method Get -Uri "$SecondaryUrl/auth/me" -Headers $ownerHeaders
+Assert-Equal -Actual ([int]$loggedOutSession.StatusCode) -Expected 401 -Label 'Logged-out session on secondary instance'
+
 $disabled = Invoke-Json -Method Put -Uri "$PrimaryUrl/projects/$($project.id)/status" -Headers $adminHeaders -Body @{
   status = 'DISABLED'
 }
@@ -194,6 +246,8 @@ Assert-Equal -Actual ([int]$badUuid.StatusCode) -Expected 400 -Label 'Malformed 
 
 [ordered]@{
   project_member_list = 'passed'
+  cross_project_modifications_denied_and_audited = 'passed'
+  cross_project_modifications_no_side_effects = 'passed'
   member_audit_denied = 'passed'
   auditor_read_and_denied_event = 'passed'
   simulated_upstream_probe_persisted = 'passed'
@@ -207,6 +261,7 @@ Assert-Equal -Actual ([int]$badUuid.StatusCode) -Expected 400 -Label 'Malformed 
   token_rotation = 'passed'
   user_disable_revokes_session = 'passed'
   admin_self_disable_denied = 'passed'
+  logout_revokes_session_across_instances = 'passed'
   project_disable_two_instances = 'passed'
   malformed_uuid_rejected = 'passed'
 } | ConvertTo-Json -Compress
