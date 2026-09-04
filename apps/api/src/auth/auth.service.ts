@@ -2,6 +2,7 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
@@ -24,7 +25,13 @@ import {
 } from '../security/secrets.js';
 import { buildTotpUri, issueTotpSecret, verifyTotp } from '../security/totp.js';
 import type { AuthContext } from './auth.context.js';
-import type { BootstrapDto, CreateUserDto, LoginDto, ReauthenticateDto } from './auth.dto.js';
+import type {
+  BootstrapDto,
+  CreateUserDto,
+  LoginDto,
+  ReauthenticateDto,
+  UpdateUserStatusDto,
+} from './auth.dto.js';
 
 @Injectable()
 export class AuthService {
@@ -121,9 +128,7 @@ export class AuthService {
   }
 
   async createUser(context: AuthContext, input: CreateUserDto, requestId: string) {
-    if (context.user.systemRole !== 'SYSTEM_ADMIN') {
-      throw new ForbiddenException('Operation is not permitted');
-    }
+    this.requireSystemAdmin(context);
     this.requireRecentReauthentication(context);
     enforceStrongPassword(input.password);
     const passwordHash = await hashPassword(input.password);
@@ -152,6 +157,54 @@ export class AuthService {
           resourceType: 'USER',
           resourceId: user.id,
           metadata: {},
+        }),
+      );
+      return publicUser(user);
+    });
+  }
+
+  async listUsers(context: AuthContext) {
+    this.requireSystemAdmin(context);
+    return (await this.users.find({ order: { createdAt: 'ASC' } })).map(publicUser);
+  }
+
+  async updateUserStatus(
+    context: AuthContext,
+    userId: string,
+    input: UpdateUserStatusDto,
+    requestId: string,
+  ) {
+    this.requireSystemAdmin(context);
+    this.requireRecentReauthentication(context);
+    if (context.user.id === userId && input.status === 'DISABLED') {
+      throw new ForbiddenException('The current administrator cannot disable itself');
+    }
+    const user = await this.users.findOneBy({ id: userId });
+    if (!user) throw new NotFoundException('Resource not found');
+    if (user.status === input.status) return publicUser(user);
+    return this.dataSource.transaction(async (manager) => {
+      user.status = input.status;
+      await manager.save(user);
+      if (input.status === 'DISABLED') {
+        await manager
+          .createQueryBuilder()
+          .update(UserSessionEntity)
+          .set({ revokedAt: new Date() })
+          .where('user_id = :userId', { userId })
+          .andWhere('revoked_at IS NULL')
+          .execute();
+      }
+      await manager.save(
+        manager.create(AuditEventEntity, {
+          id: randomUUID(),
+          projectId: null,
+          actorUserId: context.user.id,
+          requestId,
+          action: 'USER_STATUS_UPDATE',
+          outcome: 'SUCCESS',
+          resourceType: 'USER',
+          resourceId: user.id,
+          metadata: { status: input.status },
         }),
       );
       return publicUser(user);
@@ -229,6 +282,12 @@ export class AuthService {
     const timestamp = context.session.reauthenticatedAt?.getTime() ?? 0;
     if (Date.now() - timestamp > getEnvironment().reauthWindowSeconds * 1000) {
       throw new ForbiddenException('Recent reauthentication is required');
+    }
+  }
+
+  private requireSystemAdmin(context: AuthContext): void {
+    if (context.user.systemRole !== 'SYSTEM_ADMIN') {
+      throw new ForbiddenException('Operation is not permitted');
     }
   }
 

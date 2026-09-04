@@ -36,6 +36,10 @@ export class CreateProjectTokenDto {
   @IsISO8601({ strict: true }) expires_at!: string;
 }
 
+export class UpdateProjectTokenStatusDto {
+  @IsIn(['ACTIVE', 'DISABLED']) status!: 'ACTIVE' | 'DISABLED';
+}
+
 export class UpsertUpstreamDto {
   @IsIn(['OPENAI_RESPONSES']) kind!: 'OPENAI_RESPONSES';
   @IsUrl({ protocols: ['https'], require_protocol: true, require_tld: true }) base_url!: string;

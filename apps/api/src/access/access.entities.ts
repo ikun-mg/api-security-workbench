@@ -69,6 +69,7 @@ export class ProjectTokenEntity {
   @PrimaryColumn('uuid') id!: string;
   @Index() @Column({ name: 'project_id', type: 'uuid' }) projectId!: string;
   @Column({ type: 'varchar', length: 128 }) name!: string;
+  @Column({ type: 'varchar', length: 32, default: 'ACTIVE' }) status!: 'ACTIVE' | 'DISABLED';
   @Index({ unique: true }) @Column({ name: 'token_digest', type: 'bytea' }) tokenDigest!: Buffer;
   @Column({ name: 'display_prefix', type: 'varchar', length: 12 }) displayPrefix!: string;
   @Column({ name: 'display_suffix', type: 'varchar', length: 8 }) displaySuffix!: string;

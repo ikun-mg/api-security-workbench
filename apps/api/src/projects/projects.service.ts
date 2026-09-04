@@ -23,6 +23,7 @@ import type {
   CreateProjectTokenDto,
   TransferOwnerDto,
   UpdateProjectStatusDto,
+  UpdateProjectTokenStatusDto,
   UpsertUpstreamDto,
 } from './projects.dto.js';
 
@@ -225,6 +226,7 @@ export class ProjectsService {
       id: randomUUID(),
       projectId,
       name: input.name,
+      status: 'ACTIVE',
       tokenDigest: tokenDigest(token, getEnvironment().tokenPepper),
       displayPrefix: token.slice(0, 12),
       displaySuffix: token.slice(-6),
@@ -241,6 +243,67 @@ export class ProjectsService {
       token,
       expires_at: expiresAt.toISOString(),
     };
+  }
+
+  async listProjectTokens(context: AuthContext, projectId: string) {
+    await this.requireProjectSecurityReader(context, projectId);
+    return (await this.projectTokens.find({ where: { projectId }, order: { createdAt: 'DESC' } })).map(publicProjectToken);
+  }
+
+  async updateProjectTokenStatus(
+    context: AuthContext,
+    projectId: string,
+    tokenId: string,
+    input: UpdateProjectTokenStatusDto,
+    requestId: string,
+  ) {
+    await this.requireProjectManager(context, projectId);
+    this.authService.requireRecentReauthentication(context);
+    const entity = await this.projectTokens.findOneBy({ id: tokenId, projectId });
+    if (!entity || entity.revokedAt) throw new NotFoundException('Resource not found');
+    if (entity.status !== input.status) {
+      entity.status = input.status;
+      await this.dataSource.transaction(async (manager) => {
+        await manager.save(entity);
+        await this.audit(manager.getRepository(AuditEventEntity), context, requestId, 'PROJECT_TOKEN_STATUS_UPDATE', 'PROJECT_TOKEN', entity.id, projectId);
+      });
+    }
+    return publicProjectToken(entity);
+  }
+
+  async rotateProjectToken(
+    context: AuthContext,
+    projectId: string,
+    tokenId: string,
+    input: CreateProjectTokenDto,
+    requestId: string,
+  ) {
+    await this.requireProjectManager(context, projectId);
+    this.authService.requireRecentReauthentication(context);
+    const expiresAt = this.parseTokenExpiry(input.expires_at);
+    return this.dataSource.transaction('SERIALIZABLE', async (manager) => {
+      await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [tokenId]);
+      const current = await manager.findOneBy(ProjectTokenEntity, { id: tokenId, projectId });
+      if (!current || current.revokedAt) throw new NotFoundException('Resource not found');
+      current.revokedAt = new Date();
+      await manager.save(current);
+      const token = issueOpaqueToken('prj');
+      const replacement = manager.create(ProjectTokenEntity, {
+        id: randomUUID(),
+        projectId,
+        name: input.name,
+        status: 'ACTIVE',
+        tokenDigest: tokenDigest(token, getEnvironment().tokenPepper),
+        displayPrefix: token.slice(0, 12),
+        displaySuffix: token.slice(-6),
+        expiresAt,
+        revokedAt: null,
+        createdBy: context.user.id,
+      });
+      await manager.save(replacement);
+      await this.audit(manager.getRepository(AuditEventEntity), context, requestId, 'PROJECT_TOKEN_ROTATE', 'PROJECT_TOKEN', replacement.id, projectId);
+      return { ...publicProjectToken(replacement), token, replaced_token_id: current.id };
+    });
   }
 
   async revokeProjectToken(context: AuthContext, projectId: string, tokenId: string, requestId: string) {
@@ -348,6 +411,23 @@ export class ProjectsService {
     if (!membership) throw new NotFoundException('Resource not found');
   }
 
+  private async requireProjectSecurityReader(context: AuthContext, projectId: string): Promise<void> {
+    await this.assertActiveProject(projectId);
+    if (context.user.systemRole === 'SYSTEM_ADMIN') return;
+    const membership = await this.memberships.findOneBy({ projectId, userId: context.user.id });
+    if (!membership || !['PROJECT_OWNER', 'AUDITOR'].includes(membership.role)) {
+      throw new NotFoundException('Resource not found');
+    }
+  }
+
+  private parseTokenExpiry(value: string): Date {
+    const expiresAt = new Date(value);
+    if (expiresAt.getTime() <= Date.now() || expiresAt.getTime() > Date.now() + 366 * 86_400_000) {
+      throw new ForbiddenException('Token expiry is outside the allowed range');
+    }
+    return expiresAt;
+  }
+
   private async assertActiveProject(projectId: string): Promise<void> {
     const project = await this.projects.findOneBy({ id: projectId, status: 'ACTIVE' });
     if (!project) throw new NotFoundException('Resource not found');
@@ -432,6 +512,20 @@ function publicMembership(membership: MembershipEntity) {
     user_id: membership.userId,
     role: membership.role,
     created_at: membership.createdAt,
+  };
+}
+
+function publicProjectToken(token: ProjectTokenEntity) {
+  return {
+    id: token.id,
+    project_id: token.projectId,
+    name: token.name,
+    status: token.status,
+    display_prefix: token.displayPrefix,
+    display_suffix: token.displaySuffix,
+    expires_at: token.expiresAt,
+    revoked_at: token.revokedAt,
+    created_at: token.createdAt,
   };
 }
 

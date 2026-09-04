@@ -17,7 +17,7 @@ export class ProjectTokenAuthService {
     const entity = await this.tokens.findOneBy({
       tokenDigest: tokenDigest(token, getEnvironment().tokenPepper),
     });
-    if (!entity || entity.revokedAt || entity.expiresAt.getTime() <= Date.now()) {
+    if (!entity || entity.status !== 'ACTIVE' || entity.revokedAt || entity.expiresAt.getTime() <= Date.now()) {
       throw new UnauthorizedException('Invalid project token');
     }
     const project = await this.projects.findOneBy({ id: entity.projectId, status: 'ACTIVE' });

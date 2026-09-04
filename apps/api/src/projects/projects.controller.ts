@@ -8,6 +8,7 @@ import {
   CreateProjectTokenDto,
   TransferOwnerDto,
   UpdateProjectStatusDto,
+  UpdateProjectTokenStatusDto,
   UpsertUpstreamDto,
 } from './projects.dto.js';
 import { ProjectsService } from './projects.service.js';
@@ -85,6 +86,31 @@ export class ProjectsController {
     @Body() input: CreateProjectTokenDto,
   ) {
     return this.projectsService.issueProjectToken(request.auth!, projectId, input, request.requestId);
+  }
+
+  @Get(':projectId/tokens')
+  listTokens(@Req() request: Request, @Param('projectId', ParseUUIDPipe) projectId: string) {
+    return this.projectsService.listProjectTokens(request.auth!, projectId);
+  }
+
+  @Put(':projectId/tokens/:tokenId/status')
+  updateTokenStatus(
+    @Req() request: Request,
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Param('tokenId', ParseUUIDPipe) tokenId: string,
+    @Body() input: UpdateProjectTokenStatusDto,
+  ) {
+    return this.projectsService.updateProjectTokenStatus(request.auth!, projectId, tokenId, input, request.requestId);
+  }
+
+  @Post(':projectId/tokens/:tokenId/rotate')
+  rotateToken(
+    @Req() request: Request,
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Param('tokenId', ParseUUIDPipe) tokenId: string,
+    @Body() input: CreateProjectTokenDto,
+  ) {
+    return this.projectsService.rotateProjectToken(request.auth!, projectId, tokenId, input, request.requestId);
   }
 
   @Post(':projectId/tokens/:tokenId/revoke')

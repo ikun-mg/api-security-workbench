@@ -1,4 +1,4 @@
-import { IsEmail, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import { IsEmail, IsIn, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 
 export class BootstrapDto {
   @IsEmail() @MaxLength(320) email!: string;
@@ -23,4 +23,8 @@ export class ConfirmMfaDto {
 export class CreateUserDto {
   @IsEmail() @MaxLength(320) email!: string;
   @IsString() @MinLength(14) @MaxLength(128) password!: string;
+}
+
+export class UpdateUserStatusDto {
+  @IsIn(['ACTIVE', 'DISABLED']) status!: 'ACTIVE' | 'DISABLED';
 }
