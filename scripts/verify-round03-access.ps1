@@ -139,6 +139,11 @@ $upstream = Invoke-Json -Method Put -Uri "$PrimaryUrl/projects/$($project.id)/up
   api_key = $temporaryUpstreamKey
 }
 Assert-Equal -Actual $upstream.credential_configured -Expected $true -Label 'Upstream credential configuration'
+$upstreamView = Invoke-Json -Method Get -Uri "$PrimaryUrl/projects/$($project.id)/upstream" -Headers $auditorHeaders
+Assert-Equal -Actual $upstreamView.id -Expected $upstream.id -Label 'Auditor upstream configuration read'
+if ($upstreamView.PSObject.Properties.Name -contains 'api_key' -or $upstreamView.PSObject.Properties.Name -contains 'ciphertext') {
+  throw 'Upstream configuration read exposed credential material.'
+}
 $probe = Invoke-Json -Method Post -Uri "$PrimaryUrl/projects/$($project.id)/upstream/probes" -Headers $adminHeaders
 Assert-Equal -Actual $probe.mode -Expected 'HARNESS' -Label 'Upstream probe mode'
 Assert-Equal -Actual $probe.outcome -Expected 'SUCCEEDED' -Label 'Simulated upstream probe'
@@ -168,6 +173,18 @@ $policy = Invoke-Json -Method Post -Uri "$PrimaryUrl/projects/$($project.id)/pol
   max_input_chars = 4096
 }
 Assert-Equal -Actual $policy.version -Expected 1 -Label 'Initial policy version'
+$secondPolicy = Invoke-Json -Method Post -Uri "$PrimaryUrl/projects/$($project.id)/policies" -Headers $adminHeaders -Body @{
+  allowed_endpoint = '/v1/responses'
+  allowed_model = 'gpt-4.1-mini-2025-04-14'
+  max_requests_per_minute = 30
+  max_concurrency = 2
+  max_input_chars = 2048
+}
+Assert-Equal -Actual $secondPolicy.version -Expected 2 -Label 'Second policy version'
+$policyHistory = Invoke-Json -Method Get -Uri "$PrimaryUrl/projects/$($project.id)/policies" -Headers $auditorHeaders
+Assert-Equal -Actual (Measure-ResultCount -Value $policyHistory) -Expected 2 -Label 'Policy history count'
+Assert-Equal -Actual $policyHistory[0].version -Expected 1 -Label 'Policy history first version'
+Assert-Equal -Actual $policyHistory[1].version -Expected 2 -Label 'Policy history second version'
 $invalidPolicy = Invoke-WebRequest -SkipHttpErrorCheck -Method Post -Uri "$PrimaryUrl/projects/$($project.id)/policies" -Headers $adminHeaders -ContentType 'application/json' -Body (@{
   allowed_endpoint = '/v1/responses'
   allowed_model = 'unapproved-floating-model'
@@ -251,9 +268,11 @@ Assert-Equal -Actual ([int]$badUuid.StatusCode) -Expected 400 -Label 'Malformed 
   member_audit_denied = 'passed'
   auditor_read_and_denied_event = 'passed'
   simulated_upstream_probe_persisted = 'passed'
+  upstream_configuration_read_is_credential_free = 'passed'
   auditor_probe_read = 'passed'
   unlisted_and_loopback_upstreams_denied = 'passed'
   policy_allowlist_and_limits = 'passed'
+  policy_history_preserved_and_readable = 'passed'
   owner_transfer_single_owner = 'passed'
   member_removal = 'passed'
   token_list_masked = 'passed'

@@ -131,6 +131,11 @@ export class ProjectsController {
     return this.projectsService.upsertUpstream(request.auth!, projectId, input, request.requestId);
   }
 
+  @Get(':projectId/upstream')
+  getUpstream(@Req() request: Request, @Param('projectId', ParseUUIDPipe) projectId: string) {
+    return this.projectsService.getUpstream(request.auth!, projectId);
+  }
+
   @Post(':projectId/upstream/probes')
   probeUpstream(@Req() request: Request, @Param('projectId', ParseUUIDPipe) projectId: string) {
     return this.projectsService.probeUpstream(request.auth!, projectId, request.requestId);
@@ -148,5 +153,10 @@ export class ProjectsController {
     @Body() input: CreatePolicyDto,
   ) {
     return this.projectsService.createPolicy(request.auth!, projectId, input, request.requestId);
+  }
+
+  @Get(':projectId/policies')
+  listPolicies(@Req() request: Request, @Param('projectId', ParseUUIDPipe) projectId: string) {
+    return this.projectsService.listPolicies(request.auth!, projectId);
   }
 }

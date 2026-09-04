@@ -131,17 +131,20 @@ export class ProjectsService {
     this.authService.requireRecentReauthentication(context);
     const user = await this.users.findOneBy({ id: input.user_id, status: 'ACTIVE' });
     if (!user) throw new NotFoundException('Resource not found');
-    const existing = await this.memberships.findOneBy({ projectId, userId: user.id });
-    const membership = existing ?? this.memberships.create({
-      id: randomUUID(),
-      projectId,
-      userId: user.id,
-      createdBy: context.user.id,
+    return this.dataSource.transaction(async (manager) => {
+      const repository = manager.getRepository(MembershipEntity);
+      const existing = await repository.findOneBy({ projectId, userId: user.id });
+      const membership = existing ?? repository.create({
+        id: randomUUID(),
+        projectId,
+        userId: user.id,
+        createdBy: context.user.id,
+      });
+      membership.role = input.role;
+      await manager.save(membership);
+      await this.audit(manager.getRepository(AuditEventEntity), context, requestId, 'MEMBERSHIP_UPSERT', 'MEMBERSHIP', membership.id, projectId);
+      return { id: membership.id, project_id: projectId, user_id: user.id, role: membership.role };
     });
-    membership.role = input.role;
-    await this.memberships.save(membership);
-    await this.audit(this.auditEvents, context, requestId, 'MEMBERSHIP_UPSERT', 'MEMBERSHIP', membership.id, projectId);
-    return { id: membership.id, project_id: projectId, user_id: user.id, role: membership.role };
   }
 
   async removeMember(context: AuthContext, projectId: string, userId: string, requestId: string) {
@@ -224,27 +227,17 @@ export class ProjectsService {
       throw new ForbiddenException('Token expiry is outside the allowed range');
     }
     const token = issueOpaqueToken('prj');
-    const entity = this.projectTokens.create({
-      id: randomUUID(),
-      projectId,
-      name: input.name,
-      status: 'ACTIVE',
-      tokenDigest: tokenDigest(token, getEnvironment().tokenPepper),
-      displayPrefix: token.slice(0, 12),
-      displaySuffix: token.slice(-6),
-      expiresAt,
-      revokedAt: null,
-      createdBy: context.user.id,
+    return this.dataSource.transaction(async (manager) => {
+      const entity = manager.create(ProjectTokenEntity, {
+        id: randomUUID(), projectId, name: input.name, status: 'ACTIVE',
+        tokenDigest: tokenDigest(token, getEnvironment().tokenPepper),
+        displayPrefix: token.slice(0, 12), displaySuffix: token.slice(-6),
+        expiresAt, revokedAt: null, createdBy: context.user.id,
+      });
+      await manager.save(entity);
+      await this.audit(manager.getRepository(AuditEventEntity), context, requestId, 'PROJECT_TOKEN_ISSUE', 'PROJECT_TOKEN', entity.id, projectId);
+      return { id: entity.id, project_id: projectId, name: entity.name, token, expires_at: expiresAt.toISOString() };
     });
-    await this.projectTokens.save(entity);
-    await this.audit(this.auditEvents, context, requestId, 'PROJECT_TOKEN_ISSUE', 'PROJECT_TOKEN', entity.id, projectId);
-    return {
-      id: entity.id,
-      project_id: projectId,
-      name: entity.name,
-      token,
-      expires_at: expiresAt.toISOString(),
-    };
   }
 
   async listProjectTokens(context: AuthContext, projectId: string) {
@@ -312,12 +305,12 @@ export class ProjectsService {
     await this.requireProjectManager(context, projectId, requestId, 'PROJECT_TOKEN_REVOKE');
     const entity = await this.projectTokens.findOneBy({ id: tokenId, projectId });
     if (!entity) throw new NotFoundException('Resource not found');
-    if (!entity.revokedAt) {
+    if (!entity.revokedAt) await this.dataSource.transaction(async (manager) => {
       entity.revokedAt = new Date();
-      await this.projectTokens.save(entity);
-      await this.audit(this.auditEvents, context, requestId, 'PROJECT_TOKEN_REVOKE', 'PROJECT_TOKEN', entity.id, projectId);
-    }
-    return { id: entity.id, revoked_at: entity.revokedAt.toISOString() };
+      await manager.save(entity);
+      await this.audit(manager.getRepository(AuditEventEntity), context, requestId, 'PROJECT_TOKEN_REVOKE', 'PROJECT_TOKEN', entity.id, projectId);
+    });
+    return { id: entity.id, revoked_at: entity.revokedAt!.toISOString() };
   }
 
   async upsertUpstream(context: AuthContext, projectId: string, input: UpsertUpstreamDto, requestId: string) {
@@ -364,6 +357,13 @@ export class ProjectsService {
         credential_configured: true,
       };
     });
+  }
+
+  async getUpstream(context: AuthContext, projectId: string) {
+    await this.requireProjectSecurityReader(context, projectId);
+    const upstream = await this.upstreams.findOneBy({ projectId, kind: 'OPENAI_RESPONSES' });
+    if (!upstream) throw new NotFoundException('Resource not found');
+    return publicUpstream(upstream);
   }
 
   async probeUpstream(context: AuthContext, projectId: string, requestId: string) {
@@ -455,6 +455,11 @@ export class ProjectsService {
       await this.audit(manager.getRepository(AuditEventEntity), context, requestId, 'POLICY_CREATE', 'POLICY_VERSION', policy.id, projectId);
       return publicPolicy(policy);
     });
+  }
+
+  async listPolicies(context: AuthContext, projectId: string) {
+    await this.requireProjectSecurityReader(context, projectId);
+    return (await this.policies.find({ where: { projectId }, order: { version: 'ASC' } })).map(publicPolicy);
   }
 
   private requireSystemAdmin(context: AuthContext): void {
@@ -576,6 +581,19 @@ function publicPolicy(policy: PolicyVersionEntity) {
     max_concurrency: policy.maxConcurrency,
     max_input_chars: policy.maxInputChars,
     effective_at: policy.effectiveAt,
+  };
+}
+
+function publicUpstream(upstream: UpstreamServiceEntity) {
+  return {
+    id: upstream.id,
+    project_id: upstream.projectId,
+    kind: upstream.kind,
+    base_url: upstream.baseUrl,
+    allowed_model: upstream.allowedModel,
+    status: upstream.status,
+    credential_configured: true,
+    updated_at: upstream.updatedAt,
   };
 }
 
