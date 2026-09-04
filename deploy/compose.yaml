@@ -1,0 +1,96 @@
+name: api-security-control
+
+services:
+  postgres:
+    image: postgres:18.1-alpine
+    environment:
+      POSTGRES_DB: gateway
+      POSTGRES_USER: gateway
+      POSTGRES_PASSWORD: gateway-local-only
+    volumes:
+      - gateway-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gateway -d gateway"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    networks: [authority]
+
+  api:
+    image: api-security-control-api:latest
+    build:
+      context: ..
+      dockerfile: apps/api/Dockerfile
+    environment: &api-environment
+      NODE_ENV: production
+      APP_ROLE: api
+      HOST: 0.0.0.0
+      PORT: 3000
+      APP_INSTANCE_ID: compose-api-1
+      CORS_ORIGINS: http://127.0.0.1:8080
+      DATABASE_ENABLED: "true"
+      DATABASE_URL: postgresql://gateway:gateway-local-only@postgres:5432/gateway
+      DATABASE_SSL: "false"
+      JWT_SECRET: ${JWT_SECRET:-local-compose-jwt-secret-at-least-32-chars}
+      TOKEN_PEPPER: ${TOKEN_PEPPER:-local-compose-token-pepper-at-least-32}
+      CREDENTIAL_MASTER_KEY: ${CREDENTIAL_MASTER_KEY:-BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=}
+      UPSTREAM_MODE: harness
+      HARNESS_BASE_URL: http://harness:4100
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:3000:3000"
+    networks: [authority, edge]
+
+  worker:
+    image: api-security-control-api:latest
+    command: ["npm", "run", "start:worker", "--workspace", "@secure-gateway/api"]
+    environment:
+      <<: *api-environment
+      APP_ROLE: worker
+      APP_INSTANCE_ID: compose-worker-1
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [authority]
+
+  migrate:
+    image: api-security-control-api:latest
+    command: ["node", "node_modules/typeorm/cli.js", "migration:run", "-d", "apps/api/dist/database/data-source.js"]
+    profiles: [tools]
+    environment:
+      <<: *api-environment
+      APP_ROLE: api
+      APP_INSTANCE_ID: compose-migrate
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [authority]
+
+  harness:
+    build:
+      context: ..
+      dockerfile: apps/harness/Dockerfile
+    environment:
+      HARNESS_HOST: 0.0.0.0
+      HARNESS_PORT: 4100
+      HARNESS_CONTROL_TOKEN: ${HARNESS_CONTROL_TOKEN:-local-compose-control-token}
+    networks: [edge]
+
+  web:
+    build:
+      context: ..
+      dockerfile: apps/web/Dockerfile
+    depends_on: [api]
+    ports:
+      - "127.0.0.1:8080:8080"
+    networks: [edge]
+
+volumes:
+  gateway-postgres:
+
+networks:
+  authority:
+    internal: true
+  edge:

@@ -1,0 +1,79 @@
+import { randomUUID } from 'node:crypto';
+
+export type HarnessStage =
+  | 'headers_received'
+  | 'body_received'
+  | 'execution_accepted'
+  | 'execution_completed'
+  | 'response_started'
+  | 'response_completed';
+
+export interface HarnessRecord {
+  id: string;
+  testRunId: string;
+  clientRequestId?: string;
+  stages: Array<{ stage: HarnessStage; at: string }>;
+  createdAt: string;
+}
+
+export interface HarnessResponse {
+  id: string;
+  object: 'response';
+  status: 'completed';
+  output_text: string;
+  usage: {
+    input_tokens: number;
+    output_tokens: number;
+    total_tokens: number;
+  };
+}
+
+export class HarnessStore {
+  private readonly records = new Map<string, HarnessRecord>();
+  private readonly responses = new Map<string, HarnessResponse>();
+
+  create(testRunId: string, clientRequestId?: string): HarnessRecord {
+    const id = `hresp_${randomUUID()}`;
+    const createdAt = new Date().toISOString();
+    const record: HarnessRecord = {
+      id,
+      testRunId,
+      clientRequestId,
+      createdAt,
+      stages: [],
+    };
+    this.records.set(id, record);
+    return record;
+  }
+
+  stage(record: HarnessRecord, stage: HarnessStage): void {
+    record.stages.push({ stage, at: new Date().toISOString() });
+  }
+
+  complete(record: HarnessRecord, input: string): HarnessResponse {
+    const output = `HARNESS_OK: ${input}`;
+    const inputTokens = Math.max(1, Math.ceil(input.length / 4));
+    const outputTokens = Math.max(1, Math.ceil(output.length / 4));
+    const response: HarnessResponse = {
+      id: record.id,
+      object: 'response',
+      status: 'completed',
+      output_text: output,
+      usage: {
+        input_tokens: inputTokens,
+        output_tokens: outputTokens,
+        total_tokens: inputTokens + outputTokens,
+      },
+    };
+    this.responses.set(record.id, response);
+    return response;
+  }
+
+  getRecord(id: string): HarnessRecord | undefined {
+    return this.records.get(id);
+  }
+
+  getResponse(id: string): HarnessResponse | undefined {
+    return this.responses.get(id);
+  }
+}

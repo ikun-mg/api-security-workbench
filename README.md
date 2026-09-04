@@ -60,6 +60,41 @@
 - 未经测试和证据验证的内容不得标记为“已完成”；
 - 仓库不得保存真实上游密钥、项目令牌或其他敏感信息。
 
+## 本地运行
+
+环境要求：Node.js 24、npm 11、Docker Desktop 与 Docker Compose。首次运行：
+
+```powershell
+npm ci
+npm run typecheck
+npm test
+npm run build
+```
+
+复制 `.env.example` 时必须替换本地占位秘密；32 字节主密钥可在 PowerShell 中生成：
+
+```powershell
+[Convert]::ToBase64String((1..32 | ForEach-Object { Get-Random -Maximum 256 }))
+```
+
+只启动主机进程时，可分别运行 `npm run dev:api`、`npm run dev:harness` 和 `npm run dev:web`。默认 API 地址为 `http://127.0.0.1:3000/api/v1`，Harness 默认地址为 `http://127.0.0.1:4100`。
+
+容器组合的标准顺序为：
+
+```powershell
+docker compose -f deploy/compose.yaml build api
+docker compose -f deploy/compose.yaml build harness
+docker compose -f deploy/compose.yaml build web
+docker compose -f deploy/compose.yaml up -d postgres
+npm run migrate:compose
+docker compose -f deploy/compose.yaml up -d api worker harness web
+docker compose -f deploy/compose.yaml ps
+```
+
+Windows 中文路径下不要使用并行 Compose 构建；本机 Docker Desktop 4.84.0 已观察到 BuildKit 会话头兼容故障，顺序构建可避开该问题。开发组合中的 Harness 仅连接内部网络，不向主机公开端口。
+
+一键本地代码校验使用 `pwsh -NoProfile -File scripts/verify.ps1`，常见秘密模式检查使用 `pwsh -NoProfile -File scripts/secret-scan.ps1`。真实上游仍保持关闭。
+
 ## 完成状态说明
 
 文档中的“必须”“应当”和验收条件描述的是目标基线，不表示当前已经实现。实际状态以需求追踪矩阵、测试结果、证据索引和迭代日志共同为准。

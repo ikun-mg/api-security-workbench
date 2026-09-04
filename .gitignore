@@ -13,6 +13,7 @@
 /temp/
 /coverage/
 /reports/
+*.log
 
 # Dependencies and build output
 node_modules/
@@ -21,6 +22,10 @@ build/
 target/
 __pycache__/
 *.pyc
+.vite/
+
+# TypeScript caches
+*.tsbuildinfo
 
 # IDE and OS files
 .idea/

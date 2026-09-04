@@ -1,0 +1,100 @@
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { HarnessStore } from './harness.js';
+
+const host = process.env.HARNESS_HOST ?? '127.0.0.1';
+const port = Number(process.env.HARNESS_PORT ?? 4100);
+const store = new HarnessStore();
+
+function send(
+  response: ServerResponse,
+  status: number,
+  body: unknown,
+): void {
+  response.writeHead(status, {
+    'content-type': 'application/json; charset=utf-8',
+    'cache-control': 'no-store',
+    'x-content-type-options': 'nosniff',
+  });
+  response.end(JSON.stringify(body));
+}
+
+async function readJson(request: IncomingMessage): Promise<Record<string, unknown>> {
+  const chunks: Buffer[] = [];
+  let length = 0;
+  for await (const chunk of request) {
+    const buffer = Buffer.from(chunk);
+    length += buffer.length;
+    if (length > 64 * 1024) throw new Error('request_too_large');
+    chunks.push(buffer);
+  }
+  const text = Buffer.concat(chunks).toString('utf8');
+  return JSON.parse(text) as Record<string, unknown>;
+}
+
+const server = createServer(async (request, response) => {
+  try {
+    const url = new URL(request.url ?? '/', `http://${request.headers.host}`);
+    if (request.method === 'GET' && url.pathname === '/health/live') {
+      return send(response, 200, { status: 'ok', service: 'test-harness' });
+    }
+
+    if (request.method === 'POST' && url.pathname === '/v1/responses') {
+      const testRunId = request.headers['x-test-run-id'];
+      if (typeof testRunId !== 'string' || !/^[A-Za-z0-9._:-]{1,128}$/.test(testRunId)) {
+        return send(response, 400, { error: 'valid x-test-run-id required' });
+      }
+      const record = store.create(
+        testRunId,
+        typeof request.headers['x-client-request-id'] === 'string'
+          ? request.headers['x-client-request-id']
+          : undefined,
+      );
+      store.stage(record, 'headers_received');
+      const body = await readJson(request);
+      store.stage(record, 'body_received');
+      if (typeof body.input !== 'string' || body.input.length < 1) {
+        return send(response, 400, { error: 'input must be non-empty text' });
+      }
+      store.stage(record, 'execution_accepted');
+      const result = store.complete(record, body.input);
+      store.stage(record, 'execution_completed');
+      store.stage(record, 'response_started');
+      send(response, 200, result);
+      store.stage(record, 'response_completed');
+      return;
+    }
+
+    const responseMatch = url.pathname.match(/^\/v1\/responses\/(hresp_[0-9a-f-]+)$/);
+    if (request.method === 'GET' && responseMatch) {
+      const result = store.getResponse(responseMatch[1]);
+      return result
+        ? send(response, 200, result)
+        : send(response, 404, { error: 'response_not_found' });
+    }
+
+    const recordMatch = url.pathname.match(/^\/_control\/records\/(hresp_[0-9a-f-]+)$/);
+    if (request.method === 'GET' && recordMatch) {
+      const expected = process.env.HARNESS_CONTROL_TOKEN;
+      if (!expected || request.headers.authorization !== `Bearer ${expected}`) {
+        return send(response, 401, { error: 'control_auth_required' });
+      }
+      const record = store.getRecord(recordMatch[1]);
+      return record
+        ? send(response, 200, record)
+        : send(response, 404, { error: 'record_not_found' });
+    }
+
+    return send(response, 404, { error: 'not_found' });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'invalid_request';
+    return send(response, message === 'request_too_large' ? 413 : 400, {
+      error: message,
+    });
+  }
+});
+
+server.listen(port, host, () => {
+  process.stdout.write(
+    `${JSON.stringify({ level: 'info', event: 'harness_started', host, port })}\n`,
+  );
+});

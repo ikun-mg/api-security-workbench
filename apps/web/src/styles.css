@@ -1,0 +1,149 @@
+:root {
+  font-family:
+    Inter, "Segoe UI", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  color: #e8f0f2;
+  background: #071013;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background:
+    radial-gradient(circle at 80% 10%, rgba(28, 168, 140, 0.16), transparent 35%),
+    linear-gradient(145deg, #071013 0%, #0c1b20 55%, #081215 100%);
+}
+
+button {
+  border: 1px solid rgba(83, 224, 191, 0.45);
+  border-radius: 999px;
+  padding: 0.58rem 1rem;
+  color: #bffdec;
+  background: rgba(20, 78, 67, 0.4);
+  cursor: pointer;
+}
+
+button:hover {
+  background: rgba(31, 124, 104, 0.55);
+}
+
+.shell {
+  width: min(1120px, calc(100% - 2rem));
+  margin: 0 auto;
+  padding: 5rem 0;
+}
+
+.hero {
+  max-width: 800px;
+  margin-bottom: 3rem;
+}
+
+.eyebrow {
+  color: #52e0bc;
+  letter-spacing: 0.18em;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+h1 {
+  margin: 0.5rem 0 1rem;
+  font-size: clamp(2.3rem, 7vw, 5rem);
+  line-height: 1.04;
+  letter-spacing: -0.045em;
+}
+
+.subtitle {
+  color: #9db0b5;
+  font-size: 1.1rem;
+  line-height: 1.8;
+}
+
+.status-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.status-card,
+.principles {
+  border: 1px solid rgba(151, 194, 199, 0.14);
+  border-radius: 1.25rem;
+  background: rgba(13, 30, 35, 0.72);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.24);
+  backdrop-filter: blur(16px);
+}
+
+.status-card {
+  min-height: 190px;
+  padding: 1.4rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.label,
+small {
+  color: #8ca0a5;
+}
+
+.state {
+  font-size: 1.6rem;
+  text-transform: uppercase;
+}
+
+.state.online {
+  color: #52e0bc;
+}
+
+.state.offline {
+  color: #ff8e8e;
+}
+
+.state.checking {
+  color: #ffda79;
+}
+
+code {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  color: #d4eef0;
+}
+
+.principles {
+  margin-top: 1rem;
+  padding: 1.6rem;
+}
+
+.principle-list {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1rem;
+}
+
+.principle-list p {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  color: #98acb1;
+}
+
+.principle-list b {
+  color: #e8f0f2;
+}
+
+@media (max-width: 760px) {
+  .shell {
+    padding-top: 2.5rem;
+  }
+  .status-grid,
+  .principle-list {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,0 +1,14 @@
+.git
+.env
+.env.*
+!.env.example
+node_modules
+**/node_modules
+**/dist
+coverage
+reports
+logs
+screenshots/_local
+docs/evidence/_local
+*.log
+**/*.tsbuildinfo

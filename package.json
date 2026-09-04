@@ -1,0 +1,23 @@
+{
+  "name": "api-security-control-system",
+  "version": "0.1.0",
+  "private": true,
+  "description": "API 安全调用与自动化管控系统",
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "dev:api": "npm run start:dev --workspace @secure-gateway/api",
+    "dev:web": "npm run dev --workspace @secure-gateway/web",
+    "dev:harness": "npm run dev --workspace @secure-gateway/harness",
+    "migrate": "npm run migration:run --workspace @secure-gateway/api",
+    "migrate:compose": "docker compose -f deploy/compose.yaml --profile tools run --rm migrate"
+  },
+  "engines": {
+    "node": ">=24.0.0",
+    "npm": ">=11.0.0"
+  }
+}
