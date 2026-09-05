@@ -50,8 +50,10 @@ export class GatewayService {
     let prepared: { request: GatewayRequestEntity; replay: boolean };
     try {
       prepared = await this.dataSource.transaction(async (manager) => {
+      // Quotas are project-wide: every new key must count and reserve under the same lock.
+      // READ COMMITTED gives a waiter a fresh view after the previous admission commits.
       await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
-        `${context.project.id}:${idempotencyKey}`,
+        `gateway-admission:${context.project.id}`,
       ]);
       const existing = await manager.findOneBy(IdempotencyRecordEntity, {
         projectId: context.project.id,
