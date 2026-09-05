@@ -12,6 +12,16 @@ export type UserStatus = 'ACTIVE' | 'DISABLED';
 export type SystemRole = 'SYSTEM_ADMIN' | 'NONE';
 export type ProjectStatus = 'ACTIVE' | 'DISABLED';
 export type ProjectRole = 'PROJECT_OWNER' | 'PROJECT_MEMBER' | 'AUDITOR';
+export type GatewayState =
+  | 'RECEIVED'
+  | 'VALIDATION_REJECTED'
+  | 'READY_TO_SEND'
+  | 'SENDING'
+  | 'EXECUTION_CONFIRMED'
+  | 'EXECUTION_UNKNOWN'
+  | 'CONFIRMED_NOT_EXECUTED'
+  | 'MANUAL_REVIEW'
+  | 'CLOSED';
 
 @Entity('users')
 export class UserEntity {
@@ -138,6 +148,51 @@ export class PolicyVersionEntity {
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
 }
 
+@Entity('gateway_requests')
+export class GatewayRequestEntity {
+  @PrimaryColumn('uuid') id!: string;
+  @Index({ unique: true }) @Column({ name: 'request_id', type: 'varchar', length: 128 }) requestId!: string;
+  @Index() @Column({ name: 'project_id', type: 'uuid' }) projectId!: string;
+  @Column({ name: 'project_token_id', type: 'uuid' }) projectTokenId!: string;
+  @Column({ name: 'idempotency_key', type: 'varchar', length: 128 }) idempotencyKey!: string;
+  @Column({ name: 'request_digest', type: 'varchar', length: 64 }) requestDigest!: string;
+  @Column({ type: 'varchar', length: 128 }) model!: string;
+  @Column({ name: 'max_output_tokens', type: 'integer' }) maxOutputTokens!: number;
+  @Column({ name: 'client_request_id', type: 'varchar', length: 128, nullable: true }) clientRequestId!: string | null;
+  @Column({ name: 'policy_version_id', type: 'uuid' }) policyVersionId!: string;
+  @Column({ name: 'policy_version', type: 'integer' }) policyVersion!: number;
+  @Column({ type: 'varchar', length: 32 }) state!: GatewayState;
+  @Column({ name: 'upstream_response_id', type: 'varchar', length: 128, nullable: true }) upstreamResponseId!: string | null;
+  @Column({ name: 'output_text', type: 'text', nullable: true }) outputText!: string | null;
+  @Column({ type: 'jsonb', nullable: true }) usage!: Record<string, number> | null;
+  @Column({ name: 'error_code', type: 'varchar', length: 64, nullable: true }) errorCode!: string | null;
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
+  @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' }) updatedAt!: Date;
+}
+
+@Entity('idempotency_records')
+@Unique(['projectId', 'key'])
+export class IdempotencyRecordEntity {
+  @PrimaryColumn('uuid') id!: string;
+  @Column({ name: 'project_id', type: 'uuid' }) projectId!: string;
+  @Column({ type: 'varchar', length: 128 }) key!: string;
+  @Column({ name: 'request_digest', type: 'varchar', length: 64 }) requestDigest!: string;
+  @Column({ name: 'gateway_request_id', type: 'uuid' }) gatewayRequestId!: string;
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
+}
+
+@Entity('call_transitions')
+export class CallTransitionEntity {
+  @PrimaryColumn('uuid') id!: string;
+  @Index() @Column({ name: 'gateway_request_id', type: 'uuid' }) gatewayRequestId!: string;
+  @Index() @Column({ name: 'project_id', type: 'uuid' }) projectId!: string;
+  @Column({ name: 'from_state', type: 'varchar', length: 32, nullable: true }) fromState!: GatewayState | null;
+  @Column({ name: 'to_state', type: 'varchar', length: 32 }) toState!: GatewayState;
+  @Index({ unique: true }) @Column({ name: 'operation_id', type: 'varchar', length: 160 }) operationId!: string;
+  @Column({ type: 'jsonb', default: () => "'{}'::jsonb" }) metadata!: Record<string, unknown>;
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
+}
+
 @Entity('audit_events')
 export class AuditEventEntity {
   @PrimaryColumn('uuid') id!: string;
@@ -162,5 +217,8 @@ export const ACCESS_ENTITIES = [
   UpstreamCredentialEntity,
   UpstreamProbeEntity,
   PolicyVersionEntity,
+  GatewayRequestEntity,
+  IdempotencyRecordEntity,
+  CallTransitionEntity,
   AuditEventEntity,
 ];

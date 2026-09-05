@@ -43,12 +43,9 @@ const server = createServer(async (request, response) => {
       if (typeof testRunId !== 'string' || !/^[A-Za-z0-9._:-]{1,128}$/.test(testRunId)) {
         return send(response, 400, { error: 'valid x-test-run-id required' });
       }
-      const record = store.create(
-        testRunId,
-        typeof request.headers['x-client-request-id'] === 'string'
-          ? request.headers['x-client-request-id']
-          : undefined,
-      );
+      const clientRequestId = typeof request.headers['x-client-request-id'] === 'string'
+        ? request.headers['x-client-request-id'] : undefined;
+      const record = store.create(testRunId, clientRequestId);
       store.stage(record, 'headers_received');
       const body = await readJson(request);
       store.stage(record, 'body_received');
@@ -58,6 +55,9 @@ const server = createServer(async (request, response) => {
       store.stage(record, 'execution_accepted');
       const result = store.complete(record, body.input);
       store.stage(record, 'execution_completed');
+      if (store.takeScenario(clientRequestId) === 'timeout_after_execution') {
+        await new Promise((resolve) => setTimeout(resolve, 6_000));
+      }
       store.stage(record, 'response_started');
       send(response, 200, result);
       store.stage(record, 'response_completed');
@@ -82,6 +82,38 @@ const server = createServer(async (request, response) => {
       return record
         ? send(response, 200, record)
         : send(response, 404, { error: 'record_not_found' });
+    }
+
+    const runMatch = url.pathname.match(/^\/_control\/runs\/([A-Za-z0-9._:-]{1,128})$/);
+    if (request.method === 'GET' && runMatch) {
+      const expected = process.env.HARNESS_CONTROL_TOKEN;
+      if (!expected || request.headers.authorization !== `Bearer ${expected}`) {
+        return send(response, 401, { error: 'control_auth_required' });
+      }
+      return send(response, 200, store.findByTestRunId(runMatch[1]));
+    }
+
+    const scenarioMatch = url.pathname.match(/^\/_control\/scenarios\/([A-Za-z0-9._:-]{1,128})$/);
+    if (request.method === 'PUT' && scenarioMatch) {
+      const expected = process.env.HARNESS_CONTROL_TOKEN;
+      if (!expected || request.headers.authorization !== `Bearer ${expected}`) {
+        return send(response, 401, { error: 'control_auth_required' });
+      }
+      const body = await readJson(request);
+      if (body.scenario !== 'timeout_after_execution') {
+        return send(response, 400, { error: 'unsupported_scenario' });
+      }
+      store.setScenario(scenarioMatch[1], 'timeout_after_execution');
+      return send(response, 200, { configured: true, client_request_id: scenarioMatch[1] });
+    }
+
+    const clientMatch = url.pathname.match(/^\/_control\/clients\/([A-Za-z0-9._:-]{1,128})$/);
+    if (request.method === 'GET' && clientMatch) {
+      const expected = process.env.HARNESS_CONTROL_TOKEN;
+      if (!expected || request.headers.authorization !== `Bearer ${expected}`) {
+        return send(response, 401, { error: 'control_auth_required' });
+      }
+      return send(response, 200, store.findByClientRequestId(clientMatch[1]));
     }
 
     return send(response, 404, { error: 'not_found' });

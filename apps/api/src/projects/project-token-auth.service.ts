@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { HttpException, HttpStatus, Injectable, UnauthorizedException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { ProjectEntity, ProjectTokenEntity } from '../access/access.entities.js';
@@ -14,14 +14,22 @@ export class ProjectTokenAuthService {
   ) {}
 
   async authenticate(token: string): Promise<ProjectTokenContext> {
-    const entity = await this.tokens.findOneBy({
-      tokenDigest: tokenDigest(token, getEnvironment().tokenPepper),
-    });
-    if (!entity || entity.status !== 'ACTIVE' || entity.revokedAt || entity.expiresAt.getTime() <= Date.now()) {
-      throw new UnauthorizedException('Invalid project token');
+    try {
+      const entity = await this.tokens.findOneBy({
+        tokenDigest: tokenDigest(token, getEnvironment().tokenPepper),
+      });
+      if (!entity || entity.status !== 'ACTIVE' || entity.revokedAt || entity.expiresAt.getTime() <= Date.now()) {
+        throw new UnauthorizedException('Invalid project token');
+      }
+      const project = await this.projects.findOneBy({ id: entity.projectId, status: 'ACTIVE' });
+      if (!project) throw new UnauthorizedException('Invalid project token');
+      return { project, token: entity };
+    } catch (error) {
+      if (error instanceof UnauthorizedException) throw error;
+      throw new HttpException(
+        { statusCode: HttpStatus.SERVICE_UNAVAILABLE, code: 'AUTHORITY_UNAVAILABLE', message: 'Authoritative state is unavailable' },
+        HttpStatus.SERVICE_UNAVAILABLE,
+      );
     }
-    const project = await this.projects.findOneBy({ id: entity.projectId, status: 'ACTIVE' });
-    if (!project) throw new UnauthorizedException('Invalid project token');
-    return { project, token: entity };
   }
 }

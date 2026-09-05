@@ -22,10 +22,18 @@ export class ApiExceptionFilter implements ExceptionFilter {
     response.status(status).json({
       request_id: request.requestId,
       status,
+      code: normalizeCode(body, status),
       error: normalizeError(body, status),
       timestamp: new Date().toISOString(),
     });
   }
+}
+
+function normalizeCode(body: unknown, status: number): string {
+  if (body && typeof body === 'object' && 'code' in body && typeof (body as { code: unknown }).code === 'string') {
+    return (body as { code: string }).code;
+  }
+  return status >= 500 ? 'INTERNAL_ERROR' : 'REQUEST_REJECTED';
 }
 
 function normalizeError(body: unknown, status: number): string {

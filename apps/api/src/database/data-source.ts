@@ -4,6 +4,7 @@ import { InitialFoundation1760000000000 } from './migrations/1760000000000-initi
 import { AccessFoundation1760100000000 } from './migrations/1760100000000-access-foundation.js';
 import { TokenStatus1760101000000 } from './migrations/1760101000000-token-status.js';
 import { UpstreamProbes1760102000000 } from './migrations/1760102000000-upstream-probes.js';
+import { GatewayFoundation1760200000000 } from './migrations/1760200000000-gateway-foundation.js';
 import { ACCESS_ENTITIES } from '../access/access.entities.js';
 
 const databaseUrl =
@@ -22,6 +23,7 @@ const dataSource = new DataSource({
     AccessFoundation1760100000000,
     TokenStatus1760101000000,
     UpstreamProbes1760102000000,
+    GatewayFoundation1760200000000,
   ],
 });
 

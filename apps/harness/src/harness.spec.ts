@@ -19,4 +19,20 @@ describe('HarnessStore', () => {
     ]);
     expect(store.getResponse(record.id)).toEqual(response);
   });
+
+  it('queries independent records by test run without exposing other runs', () => {
+    const store = new HarnessStore();
+    const first = store.create('run-a');
+    store.create('run-b');
+    expect(store.findByTestRunId('run-a').map((record) => record.id)).toEqual([first.id]);
+    expect(store.findByClientRequestId('missing')).toEqual([]);
+    expect(store.findByTestRunId('missing')).toEqual([]);
+  });
+
+  it('consumes a deterministic fault scenario exactly once', () => {
+    const store = new HarnessStore();
+    store.setScenario('fault-1', 'timeout_after_execution');
+    expect(store.takeScenario('fault-1')).toBe('timeout_after_execution');
+    expect(store.takeScenario('fault-1')).toBeUndefined();
+  });
 });
