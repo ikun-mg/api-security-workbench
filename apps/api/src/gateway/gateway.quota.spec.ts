@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DataSource, Repository } from 'typeorm';
-import { AuditEventEntity, GatewayRequestEntity, IdempotencyRecordEntity, PolicyVersionEntity, UpstreamServiceEntity } from '../access/access.entities.js';
+import { AuditEventEntity, GatewayRequestEntity, IdempotencyRecordEntity, PolicyVersionEntity, ProjectEntity, ProjectTokenEntity, UpstreamServiceEntity } from '../access/access.entities.js';
 import type { ProjectTokenContext } from '../projects/project-token.context.js';
 import { GatewayService } from './gateway.service.js';
 
@@ -26,6 +26,8 @@ function harness(rate: number, concurrency: number) {
           if (entity === IdempotencyRecordEntity) return bindings.find(r => r.projectId === where.projectId && r.key === where.key);
           if (entity === GatewayRequestEntity) return rows.find(r => r.id === where.id);
           if (entity === UpstreamServiceEntity) return { id: 'upstream' };
+          if (entity === ProjectEntity) return { id: where.id, status: 'ACTIVE' };
+          if (entity === ProjectTokenEntity) return { id: where.id, projectId: where.projectId, status: 'ACTIVE', revokedAt: null };
           throw new Error('Unsupported entity');
         },
         async findOne(entity: unknown) {

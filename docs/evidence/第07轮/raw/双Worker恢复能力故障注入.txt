@@ -1,0 +1,8 @@
+ Container api-security-control-postgres-1 Running
+ Container api-security-control-worker-1 Running
+ Container api-security-control-worker-secondary-1 Running
+ Container api-security-control-postgres-1 Waiting
+ Container api-security-control-postgres-1 Waiting
+ Container api-security-control-postgres-1 Healthy
+ Container api-security-control-postgres-1 Healthy
+{"run":"auto-b9b799ac-0f83-41fa-a218-c58c1e74ab1b","project_id":"d003a7d6-2395-4609-bce7-a89bb8abde05","trusted_reconciled":true,"harness_single_execution":true,"duplicate_delivery_single_action":true,"missing_trusted_id_manual":true,"expired_lease_taken_over":true,"stale_worker_rejected":true,"expired_task_not_executed":true,"two_worker_skip_locked":["compose-worker-1","compose-worker-2"],"channel_pause_blocked_upstream":true,"live_but_capability_unready_not_recovered":true,"recovery_confirmed_twice":true,"controlled_recovery":true,"revoked_credential_not_restored":true,"task_counts":[{"status":"MANUAL_REQUIRED","count":3},{"status":"SUCCEEDED","count":24}],"attempts":30,"passed":true}

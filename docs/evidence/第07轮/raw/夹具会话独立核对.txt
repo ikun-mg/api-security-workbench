@@ -1,0 +1,9 @@
+ unrevoked_sessions_for_active_fixture_users
+---------------------------------------------
+                                           0
+(1 row)
+
+ historical_unrevoked_sessions_for_disabled_fixture_users
+----------------------------------------------------------
+                                                       16
+(1 row)

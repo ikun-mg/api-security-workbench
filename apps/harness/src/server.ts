@@ -39,6 +39,11 @@ const server = createServer(async (request, response) => {
     if (request.method === 'GET' && url.pathname === '/health/live') {
       return send(response, 200, { status: 'ok', service: 'test-harness' });
     }
+    if (request.method === 'GET' && url.pathname === '/health/ready') {
+      return store.isReady()
+        ? send(response, 200, { status: 'ready', capability: 'responses' })
+        : send(response, 503, { status: 'unavailable', capability: 'responses' });
+    }
 
     if (request.method === 'POST' && url.pathname === '/v1/responses') {
       const testRunId = request.headers['x-test-run-id'];
@@ -120,6 +125,17 @@ const server = createServer(async (request, response) => {
       }
       store.setScenario(scenarioMatch[1], body.scenario);
       return send(response, 200, { configured: true, client_request_id: scenarioMatch[1] });
+    }
+
+    if (request.method === 'PUT' && url.pathname === '/_control/readiness') {
+      const expected = process.env.HARNESS_CONTROL_TOKEN;
+      if (!expected || request.headers.authorization !== `Bearer ${expected}`) {
+        return send(response, 401, { error: 'control_auth_required' });
+      }
+      const body = await readJson(request);
+      if (typeof body.available !== 'boolean') return send(response, 400, { error: 'boolean available required' });
+      store.setReady(body.available);
+      return send(response, 200, { configured: true, available: body.available });
     }
 
     const clientMatch = url.pathname.match(/^\/_control\/clients\/([A-Za-z0-9._:-]{1,128})$/);

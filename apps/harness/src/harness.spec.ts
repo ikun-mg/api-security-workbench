@@ -38,4 +38,13 @@ describe('HarnessStore', () => {
     expect(store.takeScenario('fault-2')).toBe('timeout_without_response_id');
     expect(store.takeScenario('fault-2')).toBeUndefined();
   });
+
+  it('exposes a controllable capability readiness state independently of liveness', () => {
+    const store = new HarnessStore();
+    expect(store.isReady()).toBe(true);
+    store.setReady(false);
+    expect(store.isReady()).toBe(false);
+    store.setReady(true);
+    expect(store.isReady()).toBe(true);
+  });
 });

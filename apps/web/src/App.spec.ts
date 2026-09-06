@@ -5,6 +5,7 @@ import App from './App.vue';
 const projectId = '11111111-1111-4111-8111-111111111111';
 const requestId = '22222222-2222-4222-8222-222222222222';
 let taskAllowed = true;
+let taskFailure = 0;
 
 function response(body: unknown) {
   return { ok: true, status: 200, json: async () => body, headers: new Headers(), blob: async () => new Blob() };
@@ -13,13 +14,17 @@ function response(body: unknown) {
 describe('App evidence workbench', () => {
   beforeEach(() => {
     taskAllowed = true;
+    taskFailure = 0;
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
       if (url.endsWith('/health/live')) return response({ status: 'ok' });
       if (url.endsWith('/auth/login')) return response({ token: 'usr_test' });
+      if (url.endsWith('/auth/logout')) return response({ revoked: true });
       if (url.endsWith('/projects')) return response([{ id: projectId, name: '安全验证项目', slug: 'secure', status: 'ACTIVE' }]);
       if (url.includes('/observability/overview')) return response({ counts: { calls: 1, execution_unknown: 1, denied_events: 2, automation_tasks: 1, manual_required: 0 }, channel: { status: 'ACTIVE', consecutive_failures: 0, probe_attempts: 0 }, updated_at: '2026-09-06T00:00:00.000Z', data_scope: { authority: 'REAL_POSTGRESQL', upstream: 'SIMULATED_HARNESS', missing: [] } });
-      if (url.includes('/automation-tasks')) return taskAllowed
+      if (url.includes('/automation-tasks')) return taskFailure
+        ? { ...response({}), ok: false, status: taskFailure }
+        : taskAllowed
         ? response({ items: [{ id: 'task-1', type: 'RECONCILE_UNKNOWN', status: 'SUCCEEDED', attempt_count: 1, last_error_code: null }] })
         : { ...response({}), ok: false, status: 404 };
       if (url.endsWith('/nodes')) return response({ items: [{ instance_id: 'api-a', role: 'api', freshness: 'CURRENT', last_seen_at: '2026-09-06T00:00:00.000Z' }] });
@@ -71,5 +76,34 @@ describe('App evidence workbench', () => {
     expect(wrapper.text()).toContain('EXECUTION_UNKNOWN');
     expect(wrapper.text()).toContain('当前角色无权查看任务安全视图');
     expect(wrapper.find('[role=alert]').exists()).toBe(false);
+  });
+
+  it('reports task service failures instead of mislabelling them as denied', async () => {
+    taskFailure = 500;
+    const wrapper = mount(App);
+    await flushPromises();
+    await wrapper.get('input[type=email]').setValue('auditor@example.test');
+    await wrapper.get('input[type=password]').setValue('correct horse battery staple');
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+
+    expect(wrapper.get('[role=alert]').text()).toContain('请求失败（500）');
+    expect(wrapper.text()).not.toContain('当前角色无权查看任务安全视图');
+  });
+
+  it('revokes the server session before clearing the in-memory session', async () => {
+    const wrapper = mount(App);
+    await flushPromises();
+    await wrapper.get('input[type=email]').setValue('auditor@example.test');
+    await wrapper.get('input[type=password]').setValue('correct horse battery staple');
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+    await wrapper.get('button.quiet').trigger('click');
+    await flushPromises();
+
+    const logout = vi.mocked(fetch).mock.calls.find(([input]) => String(input).endsWith('/auth/logout'));
+    expect(logout?.[1]).toMatchObject({ method: 'POST' });
+    expect(new Headers(logout?.[1]?.headers).get('authorization')).toBe('Bearer usr_test');
+    expect(wrapper.find('form').exists()).toBe(true);
   });
 });

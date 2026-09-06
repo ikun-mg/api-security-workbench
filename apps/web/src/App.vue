@@ -28,6 +28,10 @@ const loading = ref(false);
 const error = ref('');
 const apiState = ref<'checking' | 'online' | 'offline'>('checking');
 
+class ApiError extends Error {
+  constructor(readonly status: number, message: string) { super(message); }
+}
+
 const selectedProject = computed(() => projects.value.find(project => project.id === selectedProjectId.value));
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -36,7 +40,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (token.value) headers.set('authorization', `Bearer ${token.value}`);
   if (init.body) headers.set('content-type', 'application/json');
   const response = await fetch(`/api/v1${path}`, { ...init, headers });
-  if (!response.ok) throw new Error(response.status === 401 ? '身份验证失败或会话已失效' : `请求失败（${response.status}）`);
+  if (!response.ok) throw new ApiError(response.status, response.status === 401 ? '身份验证失败或会话已失效' : `请求失败（${response.status}）`);
   return response.json() as Promise<T>;
 }
 
@@ -75,7 +79,10 @@ async function loadWorkspace(): Promise<void> {
     const [overviewResult, callsResult, tasksResult, nodesResult] = await Promise.all([
       request<Overview>(`${base}/observability/overview`),
       request<{ items: Call[] }>(`${base}/calls?limit=50`),
-      request<{ items: Task[] }>(`${base}/automation-tasks?limit=50`).catch(() => null),
+      request<{ items: Task[] }>(`${base}/automation-tasks?limit=50`).catch((caught) => {
+        if (caught instanceof ApiError && [403, 404].includes(caught.status)) return null;
+        throw caught;
+      }),
       request<{ items: NodeRow[] }>(`${base}/nodes`),
     ]);
     overview.value = overviewResult;
@@ -109,11 +116,16 @@ async function exportEvidence(format: 'json' | 'csv'): Promise<void> {
   } catch (caught) { error.value = caught instanceof Error ? caught.message : '导出失败'; }
 }
 
-function signOut(): void {
-  token.value = '';
-  projects.value = [];
-  overview.value = null;
-  selectedCall.value = null;
+async function signOut(): Promise<void> {
+  error.value = '';
+  try { await request<{ revoked: boolean }>('/auth/logout', { method: 'POST' }); }
+  catch (caught) { error.value = caught instanceof Error ? `${caught.message}；本地会话已清除` : '服务端退出失败；本地会话已清除'; }
+  finally {
+    token.value = '';
+    projects.value = [];
+    overview.value = null;
+    selectedCall.value = null;
+  }
 }
 
 onMounted(checkApi);

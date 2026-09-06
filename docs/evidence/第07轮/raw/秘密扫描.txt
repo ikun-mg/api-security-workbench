@@ -1,0 +1,1 @@
+no common secret patterns found in tracked files

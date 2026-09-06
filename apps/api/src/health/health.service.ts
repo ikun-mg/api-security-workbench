@@ -35,7 +35,15 @@ export class HealthService {
         timestamp: new Date().toISOString(),
       };
     }
-    await this.dataSource.query('SELECT 1');
+    try {
+      await this.dataSource.query('SELECT 1');
+    } catch {
+      return {
+        status: 'unavailable',
+        database: 'query_failed',
+        timestamp: new Date().toISOString(),
+      };
+    }
     return {
       status: 'ready',
       database: 'connected',

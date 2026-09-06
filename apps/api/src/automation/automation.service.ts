@@ -144,7 +144,7 @@ export class AutomationService implements OnModuleInit, OnModuleDestroy {
       if (!channel || !['AUTO_PAUSED', 'PROBING'].includes(channel.status)) return this.succeed(manager, current, attemptId);
       channel.status = 'PROBING'; channel.probeAttempts += 1; await manager.save(channel);
     });
-    const response = await fetch(`${base.replace(/\/$/, '')}/health/live`, { redirect: 'error', signal: AbortSignal.timeout(1_000) });
+    const response = await fetch(`${base.replace(/\/$/, '')}/health/ready`, { redirect: 'error', signal: AbortSignal.timeout(1_000) });
     if (!response.ok) { await response.body?.cancel(); throw new Error('probe_failed'); }
     await response.body?.cancel();
     await this.dataSource.transaction(async (manager) => {
@@ -161,6 +161,11 @@ export class AutomationService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async evaluateRecovery(task: AutomationTaskEntity, attemptId: string): Promise<void> {
+    const base = getEnvironment().harnessBaseUrl;
+    if (!base) throw new Error('harness_disabled');
+    const response = await fetch(`${base.replace(/\/$/, '')}/health/ready`, { redirect: 'error', signal: AbortSignal.timeout(1_000) });
+    if (!response.ok) { await response.body?.cancel(); throw new Error('recovery_confirmation_failed'); }
+    await response.body?.cancel();
     await this.dataSource.transaction(async (manager) => {
       const current = await this.owned(manager, task.id, attemptId);
       const channel = await manager.findOneBy(ChannelStateEntity, { projectId: task.projectId });

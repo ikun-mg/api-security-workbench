@@ -47,10 +47,13 @@ export class ObservabilityService {
   }
 
   async callDetail(context: AuthContext, projectId: string, requestId: string, entryRequestId: string) {
-    await this.authorize(context, projectId, entryRequestId, false);
+    const { role } = await this.authorize(context, projectId, entryRequestId, false);
     const request = await this.requests.findOneBy({ projectId, requestId });
     if (!request) throw new NotFoundException('Resource not found');
-    const tasks = await this.automationTasks.find({ where: { projectId, gatewayRequestId: request.id }, order: { createdAt: 'ASC' } });
+    const canReadTasks = role === 'SYSTEM_ADMIN' || ['PROJECT_OWNER', 'AUDITOR'].includes(role);
+    const tasks = canReadTasks
+      ? await this.automationTasks.find({ where: { projectId, gatewayRequestId: request.id }, order: { createdAt: 'ASC' } })
+      : [];
     const attempts = tasks.length ? await this.attempts.find({ where: { taskId: In(tasks.map(task => task.id)) }, order: { startedAt: 'ASC' } }) : [];
     const [transitions, audits] = await Promise.all([
       this.transitions.find({ where: { projectId, gatewayRequestId: request.id }, order: { createdAt: 'ASC' } }),
@@ -61,6 +64,7 @@ export class ObservabilityService {
       transitions: transitions.map(row => ({ id: row.id, from_state: row.fromState, to_state: row.toState, operation_id: row.operationId, metadata: safeTransitionMetadata(row.metadata), created_at: row.createdAt })),
       tasks: tasks.map(task => publicTask(task, attempts.filter(attempt => attempt.taskId === task.id))),
       audit_events: audits.map(publicAudit),
+      restricted_sections: canReadTasks ? [] : ['automation_tasks'],
       evidence_scope: { call_and_task: 'REAL_POSTGRESQL', upstream: request.upstreamResponseId?.startsWith('hresp_') ? 'SIMULATED_HARNESS' : 'MISSING' },
       updated_at: new Date().toISOString(),
     };
@@ -157,6 +161,6 @@ export function safeTransitionMetadata(metadata: Record<string, unknown>): Recor
 }
 export function csvCell(value: unknown): string {
   let text = value == null ? '' : String(value);
-  if (/^[=+\-@]/.test(text)) text = `'${text}`;
+  if (/^[\u0000-\u0020]*[=+\-@]/.test(text)) text = `'${text}`;
   return `"${text.replace(/"/g, '""')}"`;
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { csvCell, safeTransitionMetadata } from './observability.service.js';
 
 describe('observability evidence safety', () => {
-  it.each(['=SUM(1,1)', '+cmd', '-2+3', '@formula'])(
+  it.each(['=SUM(1,1)', '+cmd', '-2+3', '@formula', ' =SUM(1,1)', '\t+cmd', '\r\n@formula'])(
     'neutralizes spreadsheet formula input %s',
     (input) => expect(csvCell(input)).toBe(`"'${input}"`),
   );

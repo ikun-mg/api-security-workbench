@@ -32,6 +32,11 @@ export class HarnessStore {
   private readonly records = new Map<string, HarnessRecord>();
   private readonly responses = new Map<string, HarnessResponse>();
   private readonly scenarios = new Map<string, 'timeout_after_execution' | 'timeout_without_response_id'>();
+  private ready = true;
+
+  isReady(): boolean { return this.ready; }
+
+  setReady(ready: boolean): void { this.ready = ready; }
 
   create(testRunId: string, clientRequestId?: string): HarnessRecord {
     const id = `hresp_${randomUUID()}`;

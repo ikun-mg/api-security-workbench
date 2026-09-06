@@ -1,0 +1,9 @@
+ Container api-security-control-harness-1 Running
+ Container api-security-control-postgres-1 Running
+ Container api-security-control-api-secondary-1 Running
+ Container api-security-control-api-1 Running
+ Container api-security-control-postgres-1 Waiting
+ Container api-security-control-postgres-1 Waiting
+ Container api-security-control-postgres-1 Healthy
+ Container api-security-control-postgres-1 Healthy
+{"concurrent_revoke_linearized":true,"post_revoke_zero_upstream_send":true,"concurrent_owner_transfer_single_winner":true,"cross_instance_logout_revoked":true,"race_gateway_status":200,"race_upstream_records":1,"passed":true}

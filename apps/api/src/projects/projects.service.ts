@@ -1,7 +1,7 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { randomUUID } from 'node:crypto';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, EntityManager, Repository } from 'typeorm';
 import {
   AuditEventEntity,
   MembershipEntity,
@@ -111,10 +111,14 @@ export class ProjectsService {
     const project = await this.projects.findOneBy({ id: projectId });
     if (!project) throw new NotFoundException('Resource not found');
     if (project.status !== input.status) {
-      project.status = input.status;
       await this.dataSource.transaction(async (manager) => {
-        await manager.save(project);
-        await this.audit(manager.getRepository(AuditEventEntity), context, requestId, 'PROJECT_STATUS_UPDATE', 'PROJECT', project.id, project.id);
+        await this.lockGatewayAdmission(manager, projectId);
+        const current = await manager.findOneBy(ProjectEntity, { id: projectId });
+        if (!current) throw new NotFoundException('Resource not found');
+        current.status = input.status;
+        await manager.save(current);
+        await this.audit(manager.getRepository(AuditEventEntity), context, requestId, 'PROJECT_STATUS_UPDATE', 'PROJECT', current.id, current.id);
+        Object.assign(project, current);
       });
     }
     return publicProject(project);
@@ -164,10 +168,14 @@ export class ProjectsService {
   async transferOwner(context: AuthContext, projectId: string, input: TransferOwnerDto, requestId: string) {
     await this.requireProjectManager(context, projectId, requestId, 'PROJECT_OWNER_TRANSFER');
     this.authService.requireRecentReauthentication(context);
-    const targetUser = await this.users.findOneBy({ id: input.new_owner_user_id, status: 'ACTIVE' });
-    if (!targetUser) throw new NotFoundException('Resource not found');
-    return this.dataSource.transaction('SERIALIZABLE', async (manager) => {
+    return this.dataSource.transaction(async (manager) => {
       await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [projectId]);
+      if (context.user.systemRole !== 'SYSTEM_ADMIN') {
+        const actor = await manager.findOneBy(MembershipEntity, { projectId, userId: context.user.id });
+        if (actor?.role !== 'PROJECT_OWNER') throw new NotFoundException('Resource not found');
+      }
+      const targetUser = await manager.findOneBy(UserEntity, { id: input.new_owner_user_id, status: 'ACTIVE' });
+      if (!targetUser) throw new NotFoundException('Resource not found');
       const currentOwner = await manager.findOneBy(MembershipEntity, { projectId, role: 'PROJECT_OWNER' });
       if (!currentOwner) throw new NotFoundException('Resource not found');
       if (currentOwner.userId === targetUser.id) return publicMembership(currentOwner);
@@ -254,16 +262,18 @@ export class ProjectsService {
   ) {
     await this.requireProjectManager(context, projectId, requestId, 'PROJECT_TOKEN_STATUS_UPDATE');
     this.authService.requireRecentReauthentication(context);
-    const entity = await this.projectTokens.findOneBy({ id: tokenId, projectId });
-    if (!entity || entity.revokedAt) throw new NotFoundException('Resource not found');
-    if (entity.status !== input.status) {
-      entity.status = input.status;
-      await this.dataSource.transaction(async (manager) => {
+    return this.dataSource.transaction(async (manager) => {
+      await this.lockGatewayAdmission(manager, projectId);
+      await this.requireProjectManagerInTransaction(manager, context, projectId);
+      const entity = await manager.findOneBy(ProjectTokenEntity, { id: tokenId, projectId });
+      if (!entity || entity.revokedAt) throw new NotFoundException('Resource not found');
+      if (entity.status !== input.status) {
+        entity.status = input.status;
         await manager.save(entity);
         await this.audit(manager.getRepository(AuditEventEntity), context, requestId, 'PROJECT_TOKEN_STATUS_UPDATE', 'PROJECT_TOKEN', entity.id, projectId);
-      });
-    }
-    return publicProjectToken(entity);
+      }
+      return publicProjectToken(entity);
+    });
   }
 
   async rotateProjectToken(
@@ -276,8 +286,9 @@ export class ProjectsService {
     await this.requireProjectManager(context, projectId, requestId, 'PROJECT_TOKEN_ROTATE');
     this.authService.requireRecentReauthentication(context);
     const expiresAt = this.parseTokenExpiry(input.expires_at);
-    return this.dataSource.transaction('SERIALIZABLE', async (manager) => {
-      await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [tokenId]);
+    return this.dataSource.transaction(async (manager) => {
+      await this.lockGatewayAdmission(manager, projectId);
+      await this.requireProjectManagerInTransaction(manager, context, projectId);
       const current = await manager.findOneBy(ProjectTokenEntity, { id: tokenId, projectId });
       if (!current || current.revokedAt) throw new NotFoundException('Resource not found');
       current.revokedAt = new Date();
@@ -303,14 +314,19 @@ export class ProjectsService {
 
   async revokeProjectToken(context: AuthContext, projectId: string, tokenId: string, requestId: string) {
     await this.requireProjectManager(context, projectId, requestId, 'PROJECT_TOKEN_REVOKE');
-    const entity = await this.projectTokens.findOneBy({ id: tokenId, projectId });
-    if (!entity) throw new NotFoundException('Resource not found');
-    if (!entity.revokedAt) await this.dataSource.transaction(async (manager) => {
-      entity.revokedAt = new Date();
-      await manager.save(entity);
-      await this.audit(manager.getRepository(AuditEventEntity), context, requestId, 'PROJECT_TOKEN_REVOKE', 'PROJECT_TOKEN', entity.id, projectId);
+    return this.dataSource.transaction(async (manager) => {
+      await this.lockGatewayAdmission(manager, projectId);
+      await this.requireProjectManagerInTransaction(manager, context, projectId);
+      const entity = await manager.findOneBy(ProjectTokenEntity, { id: tokenId, projectId });
+      if (!entity) throw new NotFoundException('Resource not found');
+      if (!entity.revokedAt) {
+        entity.revokedAt = new Date();
+        entity.status = 'DISABLED';
+        await manager.save(entity);
+        await this.audit(manager.getRepository(AuditEventEntity), context, requestId, 'PROJECT_TOKEN_REVOKE', 'PROJECT_TOKEN', entity.id, projectId);
+      }
+      return { id: entity.id, revoked_at: entity.revokedAt.toISOString() };
     });
-    return { id: entity.id, revoked_at: entity.revokedAt!.toISOString() };
   }
 
   async upsertUpstream(context: AuthContext, projectId: string, input: UpsertUpstreamDto, requestId: string) {
@@ -466,6 +482,16 @@ export class ProjectsService {
     if (context.user.systemRole !== 'SYSTEM_ADMIN') {
       throw new ForbiddenException('Operation is not permitted');
     }
+  }
+
+  private async lockGatewayAdmission(manager: EntityManager, projectId: string): Promise<void> {
+    await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`gateway-admission:${projectId}`]);
+  }
+
+  private async requireProjectManagerInTransaction(manager: EntityManager, context: AuthContext, projectId: string): Promise<void> {
+    if (context.user.systemRole === 'SYSTEM_ADMIN') return;
+    const membership = await manager.findOneBy(MembershipEntity, { projectId, userId: context.user.id });
+    if (membership?.role !== 'PROJECT_OWNER') throw new NotFoundException('Resource not found');
   }
 
   private async requireProjectManager(

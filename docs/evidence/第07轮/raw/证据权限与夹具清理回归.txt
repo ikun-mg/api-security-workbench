@@ -1,0 +1,14 @@
+ Container api-security-control-api-secondary-1 Running
+ Container api-security-control-postgres-1 Running
+ Container api-security-control-api-1 Running
+ Container api-security-control-worker-1 Running
+ Container api-security-control-worker-secondary-1 Running
+ Container api-security-control-postgres-1 Waiting
+ Container api-security-control-postgres-1 Waiting
+ Container api-security-control-postgres-1 Waiting
+ Container api-security-control-postgres-1 Waiting
+ Container api-security-control-postgres-1 Healthy
+ Container api-security-control-postgres-1 Healthy
+ Container api-security-control-postgres-1 Healthy
+ Container api-security-control-postgres-1 Healthy
+{"run":"evidence-0c64c517-544d-48ed-ade0-daba192e771f","project_id":"066aaac0-4052-41eb-b71a-8bb9559fe3f8","project_member_summary_and_calls":true,"security_view_role_enforced":true,"cross_project_not_found":true,"detail_allowlist_and_secret_redaction":true,"json_export_digest_verified":true,"csv_formula_neutralized_and_digest_verified":true,"export_audited":true,"current_node_roles":["api","worker"],"passed":true}

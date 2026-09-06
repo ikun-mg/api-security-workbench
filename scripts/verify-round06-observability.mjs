@@ -101,7 +101,13 @@ try {
   const detail = await api(tokens.member, `/projects/${ids.project}/calls/${evidenceRequestId}`);
   assert.equal(detail.status, 200);
   assert.deepEqual(detail.json.transitions[0].metadata, { instance_id: 'api-a' });
+  assert.equal(detail.json.tasks.length, 0);
+  assert.deepEqual(detail.json.restricted_sections, ['automation_tasks']);
   assert.equal(JSON.stringify(detail.json).includes('SECRET_'), false);
+  const auditorDetail = await api(tokens.auditor, `/projects/${ids.project}/calls/${evidenceRequestId}`);
+  assert.equal(auditorDetail.status, 200);
+  assert.equal(auditorDetail.json.tasks[0].attempts.length, 1);
+  assert.deepEqual(auditorDetail.json.restricted_sections, []);
 
   const memberTasks = await api(tokens.member, `/projects/${ids.project}/automation-tasks`);
   assert.equal(memberTasks.status, 404);
@@ -150,9 +156,14 @@ try {
     passed: true,
   }));
 } finally {
-  await m.update(e.UserSessionEntity, { userId: Object.values(ids).slice(0, 4) }, { revokedAt: new Date() }).catch(() => undefined);
-  await m.update(e.UserEntity, [{ id: ids.owner }, { id: ids.member }, { id: ids.auditor }, { id: ids.outsider }], { status: 'DISABLED' }).catch(() => undefined);
-  await m.update(e.ProjectTokenEntity, { projectId: ids.project }, { status: 'DISABLED', revokedAt: new Date() }).catch(() => undefined);
-  await m.update(e.ProjectEntity, [{ id: ids.project }, { id: ids.otherProject }], { status: 'DISABLED' }).catch(() => undefined);
+  const fixtureUsers = Object.values(ids).slice(0, 4);
+  await m.createQueryBuilder().update(e.UserSessionEntity).set({ revokedAt: new Date() })
+    .where('user_id IN (:...fixtureUsers)', { fixtureUsers }).execute();
+  await m.update(e.UserEntity, [{ id: ids.owner }, { id: ids.member }, { id: ids.auditor }, { id: ids.outsider }], { status: 'DISABLED' });
+  await m.update(e.ProjectTokenEntity, { projectId: ids.project }, { status: 'DISABLED', revokedAt: new Date() });
+  await m.update(e.ProjectEntity, [{ id: ids.project }, { id: ids.otherProject }], { status: 'DISABLED' });
+  const activeSessions = await m.createQueryBuilder(e.UserSessionEntity, 'session')
+    .where('session.user_id IN (:...fixtureUsers)', { fixtureUsers }).andWhere('session.revoked_at IS NULL').getCount();
+  assert.equal(activeSessions, 0, 'round06 fixture sessions must be revoked');
   await dataSource.destroy();
 }

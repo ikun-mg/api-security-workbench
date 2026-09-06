@@ -1,0 +1,124 @@
+
+> api-security-control-system@0.1.0 typecheck
+> npm run typecheck --workspaces --if-present
+
+
+> @secure-gateway/api@0.1.0 typecheck
+> tsc --noEmit
+
+
+> @secure-gateway/harness@0.1.0 typecheck
+> tsc --noEmit
+
+
+> @secure-gateway/web@0.1.0 typecheck
+> vue-tsc --noEmit
+
+
+> api-security-control-system@0.1.0 test
+> npm run test --workspaces --if-present
+
+
+> @secure-gateway/api@0.1.0 test
+> vitest run src
+
+
+ RUN  v4.0.15 C:/Users/Lenovo/Documents/ChatGPT/网安实训中/apps/api
+
+ ✓ src/gateway/gateway.state.spec.ts (2 tests) 8ms
+ ✓ src/security/totp.spec.ts (1 test) 7ms
+ ✓ src/config/environment.spec.ts (3 tests) 6ms
+ ✓ src/security/secrets.spec.ts (3 tests) 538ms
+     ✓ hashes passwords with independent salts and verifies without plaintext  530ms
+ ✓ src/common/request-id.middleware.spec.ts (2 tests) 8ms
+ ✓ src/projects/project-token-auth.service.spec.ts (2 tests) 9ms
+ ✓ src/observability/observability.service.spec.ts (9 tests) 6ms
+ ✓ src/auth/auth.service.spec.ts (3 tests) 11ms
+ ✓ src/gateway/gateway.quota.spec.ts (2 tests) 168ms
+ ✓ src/health/health.spec.ts (2 tests) 11ms
+
+ Test Files  10 passed (10)
+      Tests  29 passed (29)
+   Start at  23:35:18
+   Duration  3.69s (transform 1.01s, setup 182ms, import 13.49s, tests 771ms, environment 2ms)
+
+
+> @secure-gateway/harness@0.1.0 test
+> vitest run src
+
+
+ RUN  v4.0.15 C:/Users/Lenovo/Documents/ChatGPT/网安实训中/apps/harness
+
+ ✓ src/harness.spec.ts (4 tests) 8ms
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  23:35:23
+   Duration  560ms (transform 113ms, setup 0ms, import 190ms, tests 8ms, environment 0ms)
+
+
+> @secure-gateway/web@0.1.0 test
+> vitest run
+
+
+ RUN  v4.0.15 C:/Users/Lenovo/Documents/ChatGPT/网安实训中/apps/web
+
+ ✓ src/App.spec.ts (5 tests) 152ms
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  23:35:24
+   Duration  2.37s (transform 285ms, setup 0ms, import 521ms, tests 152ms, environment 1.32s)
+
+
+> api-security-control-system@0.1.0 build
+> npm run build --workspaces --if-present
+
+
+> @secure-gateway/api@0.1.0 build
+> tsc -p tsconfig.build.json
+
+
+> @secure-gateway/harness@0.1.0 build
+> tsc -p tsconfig.json
+
+
+> @secure-gateway/web@0.1.0 build
+> vue-tsc --noEmit && vite build
+
+vite v7.3.6 building client environment for production...
+transforming...
+✓ 11 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                  0.48 kB │ gzip:  0.34 kB
+dist/assets/index-Bz-Xkc4K.css   4.30 kB │ gzip:  1.62 kB
+dist/assets/index-Cm-ETZ6M.js   75.48 kB │ gzip: 29.84 kB
+✓ built in 961ms
+warning: in the working copy of 'AGENTS.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'README.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'apps/api/src/automation/automation.service.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'apps/api/src/gateway/gateway.quota.spec.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'apps/api/src/gateway/gateway.service.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'apps/api/src/health/health.service.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'apps/api/src/health/health.spec.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'apps/api/src/observability/observability.service.spec.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'apps/api/src/observability/observability.service.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'apps/api/src/projects/projects.service.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'apps/harness/src/harness.spec.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'apps/harness/src/harness.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'apps/harness/src/server.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'apps/web/src/App.spec.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'apps/web/src/App.vue', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/adr/ADR-011-权威证据读取与受控导出.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/evidence/证据索引.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/logs/第06轮-迭代日志.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/安全设计与验证.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/接口设计文档.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/测试方案与测试用例.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/自动化状态机.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/自动化管控设计.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/需求追踪矩阵.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'scripts/verify-round05-automation.mjs', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'scripts/verify-round06-observability.mjs', LF will be replaced by CRLF the next time Git touches it
+verification completed

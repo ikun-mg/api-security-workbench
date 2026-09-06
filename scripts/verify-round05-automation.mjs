@@ -103,6 +103,7 @@ try {
   const workerRows = await m.createQueryBuilder(e.AutomationAttemptEntity, 'a').select('DISTINCT a.worker_id', 'worker_id').where('a.task_id IN (:...ids)', { ids: contentionIds }).getRawMany();
   assert.ok(workerRows.length >= 2, `expected two workers, observed ${workerRows.length}`);
 
+  await control('readiness', { available: false });
   const badTaskId = randomUUID();
   await m.save(e.AutomationTaskEntity, m.create(e.AutomationTaskEntity, { id: badTaskId, projectId: project.id, gatewayRequestId: noIdRequest.id, type: 'RECONCILE_CALL', status: 'PENDING', ruleId: 'AUT-004', operationKey: `bad:${badTaskId}`, payload: { upstream_response_id: `hresp_${randomUUID()}` }, attemptCount: 0, maxAttempts: 3, availableAt: new Date(), expiresAt: new Date(Date.now() + 60000), leaseOwner: null, leaseExpiresAt: null, currentAttemptId: null, lastErrorCode: null }));
   const paused = await waitFor('fault pause', async () => {
@@ -114,14 +115,22 @@ try {
   const blocked = await call(token, blockedKey);
   assert.equal(blocked.http, 503); assert.equal(blocked.body.code, 'CHANNEL_PAUSED');
   assert.equal((await control(`clients/${blockedKey}`)).length, 0);
+  await waitFor('readiness probe attempted', async () => {
+    const channel = await m.findOneBy(e.ChannelStateEntity, { projectId: project.id });
+    return channel?.status === 'PROBING' && channel.probeAttempts >= 1 ? channel : null;
+  });
+  const unavailableChannel = await m.findOneByOrFail(e.ChannelStateEntity, { projectId: project.id });
+  assert.notEqual(unavailableChannel.status, 'ACTIVE');
+  await control('readiness', { available: true });
   await waitFor('controlled recovery', async () => (await m.findOneBy(e.ChannelStateEntity, { projectId: project.id }))?.status === 'ACTIVE');
   const revokedAfter = await m.findOneByOrFail(e.ProjectTokenEntity, { id: revoked.id });
   assert.equal(revokedAfter.status, 'DISABLED'); assert.ok(revokedAfter.revokedAt);
 
   const taskCounts = await m.createQueryBuilder(e.AutomationTaskEntity, 't').select('t.status', 'status').addSelect('count(*)::int', 'count').where('t.project_id = :projectId', { projectId: project.id }).groupBy('t.status').getRawMany();
   const attemptCount = await m.createQueryBuilder(e.AutomationAttemptEntity, 'a').innerJoin(e.AutomationTaskEntity, 't', 't.id = a.task_id').where('t.project_id = :projectId', { projectId: project.id }).getCount();
-  console.log(JSON.stringify({ run, project_id: project.id, trusted_reconciled: true, harness_single_execution: true, duplicate_delivery_single_action: true, missing_trusted_id_manual: true, expired_lease_taken_over: true, stale_worker_rejected: true, expired_task_not_executed: true, two_worker_skip_locked: workerRows.map(row => row.worker_id).sort(), channel_pause_blocked_upstream: true, controlled_recovery: true, revoked_credential_not_restored: true, task_counts: taskCounts, attempts: attemptCount, passed: true }));
+  console.log(JSON.stringify({ run, project_id: project.id, trusted_reconciled: true, harness_single_execution: true, duplicate_delivery_single_action: true, missing_trusted_id_manual: true, expired_lease_taken_over: true, stale_worker_rejected: true, expired_task_not_executed: true, two_worker_skip_locked: workerRows.map(row => row.worker_id).sort(), channel_pause_blocked_upstream: true, live_but_capability_unready_not_recovered: true, recovery_confirmed_twice: true, controlled_recovery: true, revoked_credential_not_restored: true, task_counts: taskCounts, attempts: attemptCount, passed: true }));
 } finally {
+  await control('readiness', { available: true }).catch(() => undefined);
   if (project) {
     await dataSource.transaction(async manager => {
       await manager.update(e.ProjectTokenEntity, { projectId: project.id }, { status: 'DISABLED', revokedAt: new Date() });

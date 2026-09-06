@@ -1,7 +1,7 @@
 import { HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { randomUUID } from 'node:crypto';
-import { DataSource, EntityManager, In, MoreThanOrEqual, Repository } from 'typeorm';
+import { DataSource, EntityManager, In, MoreThan, MoreThanOrEqual, Repository } from 'typeorm';
 import {
   CallTransitionEntity,
   AuditEventEntity,
@@ -9,6 +9,8 @@ import {
   type GatewayState,
   IdempotencyRecordEntity,
   PolicyVersionEntity,
+  ProjectEntity,
+  ProjectTokenEntity,
   UpstreamServiceEntity,
 } from '../access/access.entities.js';
 import { getEnvironment } from '../config/environment.js';
@@ -57,6 +59,18 @@ export class GatewayService {
       await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
         `gateway-admission:${context.project.id}`,
       ]);
+      const [authoritativeProject, authoritativeToken] = await Promise.all([
+        manager.findOneBy(ProjectEntity, { id: context.project.id, status: 'ACTIVE' }),
+        manager.findOneBy(ProjectTokenEntity, {
+          id: context.token.id,
+          projectId: context.project.id,
+          status: 'ACTIVE',
+          expiresAt: MoreThan(new Date()),
+        }),
+      ]);
+      if (!authoritativeProject || !authoritativeToken || authoritativeToken.revokedAt) {
+        throw coded(HttpStatus.UNAUTHORIZED, 'TOKEN_REVOKED', 'Project token is no longer active');
+      }
       const existing = await manager.findOneBy(IdempotencyRecordEntity, {
         projectId: context.project.id,
         key: idempotencyKey,
