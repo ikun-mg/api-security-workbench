@@ -1,25 +1,119 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 
-type ApiState = 'checking' | 'online' | 'offline';
+type Project = { id: string; name: string; slug: string; status: string };
+type Call = { id: string; request_id: string; state: string; model: string; error_code: string | null; created_at: string };
+type Task = { id: string; type: string; status: string; attempt_count: number; last_error_code: string | null };
+type NodeRow = { instance_id: string; role: string; freshness: string; last_seen_at: string };
+type Overview = {
+  counts: { calls: number; execution_unknown: number; denied_events: number; automation_tasks: number; manual_required: number };
+  channel: { status: string; consecutive_failures: number; probe_attempts: number };
+  updated_at: string;
+  data_scope: { authority: string; upstream: string; missing: string[] };
+};
 
-const apiState = ref<ApiState>('checking');
-const requestId = ref('尚未取得');
-const checkedAt = ref('尚未检查');
+const email = ref('');
+const password = ref('');
+const otp = ref('');
+const token = ref('');
+const projects = ref<Project[]>([]);
+const selectedProjectId = ref('');
+const overview = ref<Overview | null>(null);
+const calls = ref<Call[]>([]);
+const tasks = ref<Task[]>([]);
+const tasksAvailable = ref(true);
+const nodes = ref<NodeRow[]>([]);
+const selectedCall = ref<Record<string, unknown> | null>(null);
+const loading = ref(false);
+const error = ref('');
+const apiState = ref<'checking' | 'online' | 'offline'>('checking');
+
+const selectedProject = computed(() => projects.value.find(project => project.id === selectedProjectId.value));
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers);
+  headers.set('accept', 'application/json');
+  if (token.value) headers.set('authorization', `Bearer ${token.value}`);
+  if (init.body) headers.set('content-type', 'application/json');
+  const response = await fetch(`/api/v1${path}`, { ...init, headers });
+  if (!response.ok) throw new Error(response.status === 401 ? '身份验证失败或会话已失效' : `请求失败（${response.status}）`);
+  return response.json() as Promise<T>;
+}
 
 async function checkApi(): Promise<void> {
   apiState.value = 'checking';
   try {
-    const response = await fetch('/api/v1/health/live', {
-      headers: { 'x-client-request-id': `dashboard-${Date.now()}` },
-    });
-    requestId.value = response.headers.get('x-request-id') ?? '响应未提供';
+    const response = await fetch('/api/v1/health/live');
     apiState.value = response.ok ? 'online' : 'offline';
-  } catch {
-    apiState.value = 'offline';
-    requestId.value = 'API 不可达';
-  }
-  checkedAt.value = new Date().toLocaleString('zh-CN');
+  } catch { apiState.value = 'offline'; }
+}
+
+async function login(): Promise<void> {
+  loading.value = true;
+  error.value = '';
+  try {
+    const result = await request<{ token: string }>('/auth/login', {
+      method: 'POST', body: JSON.stringify({ email: email.value, password: password.value, ...(otp.value ? { otp: otp.value } : {}) }),
+    });
+    token.value = result.token;
+    password.value = '';
+    otp.value = '';
+    projects.value = await request<Project[]>('/projects');
+    selectedProjectId.value = projects.value[0]?.id ?? '';
+    if (selectedProjectId.value) await loadWorkspace();
+  } catch (caught) { error.value = caught instanceof Error ? caught.message : '登录失败'; }
+  finally { loading.value = false; }
+}
+
+async function loadWorkspace(): Promise<void> {
+  if (!selectedProjectId.value) return;
+  loading.value = true;
+  error.value = '';
+  selectedCall.value = null;
+  const base = `/projects/${selectedProjectId.value}`;
+  try {
+    const [overviewResult, callsResult, tasksResult, nodesResult] = await Promise.all([
+      request<Overview>(`${base}/observability/overview`),
+      request<{ items: Call[] }>(`${base}/calls?limit=50`),
+      request<{ items: Task[] }>(`${base}/automation-tasks?limit=50`).catch(() => null),
+      request<{ items: NodeRow[] }>(`${base}/nodes`),
+    ]);
+    overview.value = overviewResult;
+    calls.value = callsResult.items;
+    tasksAvailable.value = tasksResult !== null;
+    tasks.value = tasksResult?.items ?? [];
+    nodes.value = nodesResult.items;
+  } catch (caught) { error.value = caught instanceof Error ? caught.message : '证据数据加载失败'; }
+  finally { loading.value = false; }
+}
+
+async function showCall(requestId: string): Promise<void> {
+  error.value = '';
+  try { selectedCall.value = await request<Record<string, unknown>>(`/projects/${selectedProjectId.value}/calls/${requestId}`); }
+  catch (caught) { error.value = caught instanceof Error ? caught.message : '调用详情加载失败'; }
+}
+
+async function exportEvidence(format: 'json' | 'csv'): Promise<void> {
+  error.value = '';
+  try {
+    const response = await fetch(`/api/v1/projects/${selectedProjectId.value}/evidence/export?format=${format}`, {
+      headers: { authorization: `Bearer ${token.value}` },
+    });
+    if (!response.ok) throw new Error(`导出失败（${response.status}）`);
+    const url = URL.createObjectURL(await response.blob());
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `evidence-${selectedProjectId.value}.${format}`;
+    link.click();
+    URL.revokeObjectURL(url);
+  } catch (caught) { error.value = caught instanceof Error ? caught.message : '导出失败'; }
+}
+
+function signOut(): void {
+  token.value = '';
+  projects.value = [];
+  overview.value = null;
+  selectedCall.value = null;
 }
 
 onMounted(checkApi);
@@ -27,39 +121,66 @@ onMounted(checkApi);
 
 <template>
   <main class="shell">
-    <header class="hero">
-      <p class="eyebrow">SECURE API CONTROL PLANE</p>
-      <h1>API 安全调用与自动化管控系统</h1>
-      <p class="subtitle">
-        统一身份、策略、调用状态、自动处置与证据追踪的工程控制面。
-      </p>
+    <header class="topbar">
+      <div><p class="eyebrow">SECURE API CONTROL PLANE</p><h1>证据工作台</h1></div>
+      <span :class="['health', apiState]">API {{ apiState }}</span>
     </header>
 
-    <section class="status-grid" aria-label="系统状态">
-      <article class="status-card">
-        <span class="label">API 进程</span>
-        <strong :class="['state', apiState]">{{ apiState }}</strong>
-        <button type="button" @click="checkApi">重新检查</button>
-      </article>
-      <article class="status-card">
-        <span class="label">Request ID</span>
-        <code>{{ requestId }}</code>
-        <small>用于关联浏览器、入口和后端日志</small>
-      </article>
-      <article class="status-card">
-        <span class="label">最近检查</span>
-        <strong>{{ checkedAt }}</strong>
-        <small>健康不等于业务功能已验证</small>
-      </article>
+    <section v-if="!token" class="login panel">
+      <div><h2>进入管控台</h2><p>会话令牌仅保存在当前页面内存中，刷新页面即清除。</p></div>
+      <form @submit.prevent="login">
+        <label>邮箱<input v-model="email" type="email" autocomplete="username" required></label>
+        <label>密码<input v-model="password" type="password" autocomplete="current-password" required></label>
+        <label>动态验证码（如已启用）<input v-model="otp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6"></label>
+        <button type="submit" :disabled="loading">{{ loading ? '验证中…' : '登录' }}</button>
+      </form>
     </section>
 
-    <section class="principles">
-      <h2>当前工程基线</h2>
-      <div class="principle-list">
-        <p><b>默认拒绝</b><span>授权状态无法确认时不发送上游</span></p>
-        <p><b>状态真实</b><span>超时进入执行未知，不盲目重发</span></p>
-        <p><b>证据优先</b><span>所有结论必须回到原始记录</span></p>
-      </div>
-    </section>
+    <template v-else>
+      <nav class="toolbar panel" aria-label="项目控制">
+        <label>当前项目<select v-model="selectedProjectId" @change="loadWorkspace"><option v-for="project in projects" :key="project.id" :value="project.id">{{ project.name }} · {{ project.status }}</option></select></label>
+        <div class="actions"><button type="button" @click="loadWorkspace">刷新</button><button type="button" @click="exportEvidence('json')">导出 JSON</button><button type="button" @click="exportEvidence('csv')">导出 CSV</button><button type="button" class="quiet" @click="signOut">退出</button></div>
+      </nav>
+
+      <p v-if="error" role="alert" class="error">{{ error }}</p>
+      <p v-if="loading" role="status" class="loading">正在读取权威记录…</p>
+      <p v-if="!selectedProjectId" class="empty panel">当前账号没有可访问的项目。</p>
+
+      <template v-if="overview && selectedProject">
+        <section class="context panel">
+          <div><span class="label">项目</span><strong>{{ selectedProject.name }}</strong></div>
+          <div><span class="label">权威数据</span><strong>{{ overview.data_scope.authority }}</strong></div>
+          <div><span class="label">上游证据</span><strong>{{ overview.data_scope.upstream }}</strong></div>
+          <div><span class="label">更新时间</span><strong>{{ new Date(overview.updated_at).toLocaleString('zh-CN') }}</strong></div>
+        </section>
+
+        <section class="metrics" aria-label="项目指标">
+          <article><span>调用总数</span><strong>{{ overview.counts.calls }}</strong></article>
+          <article><span>执行未知</span><strong>{{ overview.counts.execution_unknown }}</strong></article>
+          <article><span>自动任务</span><strong>{{ overview.counts.automation_tasks }}</strong></article>
+          <article><span>需人工介入</span><strong>{{ overview.counts.manual_required }}</strong></article>
+          <article><span>拒绝事件</span><strong>{{ overview.counts.denied_events }}</strong></article>
+          <article><span>通道状态</span><strong>{{ overview.channel.status }}</strong></article>
+        </section>
+
+        <section class="grid">
+          <article class="panel table-panel">
+            <div class="section-title"><div><p class="eyebrow">CALL TRACE</p><h2>调用记录</h2></div><span>{{ calls.length }} 条</span></div>
+            <div class="table-scroll"><table><thead><tr><th>Request ID</th><th>状态</th><th>模型</th><th>时间</th></tr></thead><tbody><tr v-for="call in calls" :key="call.id" tabindex="0" @click="showCall(call.request_id)" @keydown.enter="showCall(call.request_id)"><td><code>{{ call.request_id }}</code></td><td><span class="badge">{{ call.state }}</span></td><td>{{ call.model }}</td><td>{{ new Date(call.created_at).toLocaleString('zh-CN') }}</td></tr><tr v-if="!calls.length"><td colspan="4" class="empty">暂无调用证据</td></tr></tbody></table></div>
+          </article>
+
+          <aside class="panel detail">
+            <p class="eyebrow">EVIDENCE DETAIL</p><h2>调用证据链</h2>
+            <pre v-if="selectedCall">{{ JSON.stringify(selectedCall, null, 2) }}</pre>
+            <p v-else class="empty">选择一条调用记录，查看状态转换、任务尝试和审计事件。</p>
+          </aside>
+        </section>
+
+        <section class="grid lower">
+          <article class="panel table-panel"><div class="section-title"><div><p class="eyebrow">AUTOMATION</p><h2>自动任务</h2></div></div><div class="table-scroll"><table><thead><tr><th>类型</th><th>状态</th><th>尝试</th><th>错误</th></tr></thead><tbody><tr v-for="task in tasks" :key="task.id"><td>{{ task.type }}</td><td><span class="badge">{{ task.status }}</span></td><td>{{ task.attempt_count }}</td><td>{{ task.last_error_code ?? '—' }}</td></tr><tr v-if="!tasks.length"><td colspan="4" class="empty">{{ tasksAvailable ? '暂无自动任务' : '当前角色无权查看任务安全视图' }}</td></tr></tbody></table></div></article>
+          <article class="panel nodes"><div class="section-title"><div><p class="eyebrow">NODE HEARTBEATS</p><h2>运行节点</h2></div></div><ul><li v-for="node in nodes" :key="node.instance_id"><div><strong>{{ node.instance_id }}</strong><span>{{ node.role }}</span></div><span :class="['badge', node.freshness.toLowerCase()]">{{ node.freshness }}</span></li><li v-if="!nodes.length" class="empty">暂无节点心跳</li></ul></article>
+        </section>
+      </template>
+    </template>
   </main>
 </template>

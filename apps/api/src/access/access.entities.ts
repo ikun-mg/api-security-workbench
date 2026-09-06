@@ -249,6 +249,14 @@ export class ChannelStateEntity {
   @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' }) updatedAt!: Date;
 }
 
+@Entity('node_heartbeats')
+export class NodeHeartbeatEntity {
+  @PrimaryColumn({ name: 'instance_id', type: 'varchar', length: 128 }) instanceId!: string;
+  @Column({ type: 'varchar', length: 16 }) role!: 'api' | 'worker';
+  @Column({ name: 'started_at', type: 'timestamptz' }) startedAt!: Date;
+  @Column({ name: 'last_seen_at', type: 'timestamptz' }) lastSeenAt!: Date;
+}
+
 @Entity('audit_events')
 export class AuditEventEntity {
   @PrimaryColumn('uuid') id!: string;
@@ -280,5 +288,6 @@ export const ACCESS_ENTITIES = [
   AutomationAttemptEntity,
   AutomationActionEntity,
   ChannelStateEntity,
+  NodeHeartbeatEntity,
   AuditEventEntity,
 ];

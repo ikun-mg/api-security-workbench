@@ -34,3 +34,7 @@ Eval 独立判断系统目标是否成立，不等同于检查某个函数返回
 - `NOT_APPLICABLE`：经评审确认不适用并说明理由。
 
 `INSUFFICIENT_EVIDENCE` 和 `NOT_RUN` 不得计入通过率。
+
+## 5. 第 06 轮候选结果
+
+EVAL-008 获得本地候选证据：页面结论可由项目 API 下钻至 PostgreSQL 调用、转换、任务、尝试和审计，并明确 Harness 为模拟、物理节点/真实上游为缺失。由于尚未由独立验收者执行，状态仍为候选而非正式 PASS。EVAL-009 仍为 `INSUFFICIENT_EVIDENCE`，单文件 SHA-256 不构成审计链。

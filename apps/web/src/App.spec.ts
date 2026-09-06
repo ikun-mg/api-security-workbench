@@ -2,23 +2,74 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App.vue';
 
-describe('App', () => {
+const projectId = '11111111-1111-4111-8111-111111111111';
+const requestId = '22222222-2222-4222-8222-222222222222';
+let taskAllowed = true;
+
+function response(body: unknown) {
+  return { ok: true, status: 200, json: async () => body, headers: new Headers(), blob: async () => new Blob() };
+}
+
+describe('App evidence workbench', () => {
   beforeEach(() => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue({
-        ok: true,
-        headers: new Headers({ 'x-request-id': 'dashboard-test' }),
-      }),
-    );
+    taskAllowed = true;
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/health/live')) return response({ status: 'ok' });
+      if (url.endsWith('/auth/login')) return response({ token: 'usr_test' });
+      if (url.endsWith('/projects')) return response([{ id: projectId, name: '安全验证项目', slug: 'secure', status: 'ACTIVE' }]);
+      if (url.includes('/observability/overview')) return response({ counts: { calls: 1, execution_unknown: 1, denied_events: 2, automation_tasks: 1, manual_required: 0 }, channel: { status: 'ACTIVE', consecutive_failures: 0, probe_attempts: 0 }, updated_at: '2026-09-06T00:00:00.000Z', data_scope: { authority: 'REAL_POSTGRESQL', upstream: 'SIMULATED_HARNESS', missing: [] } });
+      if (url.includes('/automation-tasks')) return taskAllowed
+        ? response({ items: [{ id: 'task-1', type: 'RECONCILE_UNKNOWN', status: 'SUCCEEDED', attempt_count: 1, last_error_code: null }] })
+        : { ...response({}), ok: false, status: 404 };
+      if (url.endsWith('/nodes')) return response({ items: [{ instance_id: 'api-a', role: 'api', freshness: 'CURRENT', last_seen_at: '2026-09-06T00:00:00.000Z' }] });
+      if (url.includes(`/calls/${requestId}`)) return response({ call: { request_id: requestId }, transitions: [{ metadata: { instance_id: '<img src=x onerror=alert(1)>' } }] });
+      if (url.includes('/calls?')) return response({ items: [{ id: 'call-1', request_id: requestId, state: 'EXECUTION_UNKNOWN', model: '<img src=x onerror=alert(1)>', error_code: null, created_at: '2026-09-06T00:00:00.000Z' }] });
+      throw new Error(`Unexpected URL: ${url}`);
+    }));
   });
 
-  it('shows the API liveness result and request id', async () => {
+  it('logs in and renders authoritative project evidence', async () => {
     const wrapper = mount(App);
     await flushPromises();
+    await wrapper.get('input[type=email]').setValue('auditor@example.test');
+    await wrapper.get('input[type=password]').setValue('correct horse battery staple');
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
 
-    expect(wrapper.text()).toContain('API 安全调用与自动化管控系统');
-    expect(wrapper.text()).toContain('online');
-    expect(wrapper.text()).toContain('dashboard-test');
+    expect(wrapper.text()).toContain('安全验证项目');
+    expect(wrapper.text()).toContain('REAL_POSTGRESQL');
+    expect(wrapper.text()).toContain('SIMULATED_HARNESS');
+    expect(wrapper.text()).toContain('EXECUTION_UNKNOWN');
+    expect(wrapper.text()).toContain('RECONCILE_UNKNOWN');
+    expect(wrapper.text()).toContain('api-a');
+  });
+
+  it('renders hostile evidence as text rather than executable HTML', async () => {
+    const wrapper = mount(App);
+    await flushPromises();
+    await wrapper.get('input[type=email]').setValue('auditor@example.test');
+    await wrapper.get('input[type=password]').setValue('correct horse battery staple');
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+    await wrapper.get('tbody tr[tabindex]').trigger('click');
+    await flushPromises();
+
+    expect(wrapper.text()).toContain('<img src=x onerror=alert(1)>');
+    expect(wrapper.find('img').exists()).toBe(false);
+  });
+
+  it('keeps member-level evidence visible when the task security view is denied', async () => {
+    taskAllowed = false;
+    const wrapper = mount(App);
+    await flushPromises();
+    await wrapper.get('input[type=email]').setValue('member@example.test');
+    await wrapper.get('input[type=password]').setValue('correct horse battery staple');
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+
+    expect(wrapper.text()).toContain('EXECUTION_UNKNOWN');
+    expect(wrapper.text()).toContain('当前角色无权查看任务安全视图');
+    expect(wrapper.find('[role=alert]').exists()).toBe(false);
   });
 });
