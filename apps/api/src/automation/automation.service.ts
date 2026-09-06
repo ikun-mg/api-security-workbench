@@ -1,0 +1,222 @@
+import { HttpException, HttpStatus, Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { randomUUID } from 'node:crypto';
+import { DataSource, EntityManager } from 'typeorm';
+import {
+  AutomationActionEntity, AutomationAttemptEntity, AutomationTaskEntity,
+  CallTransitionEntity, ChannelStateEntity, GatewayRequestEntity,
+} from '../access/access.entities.js';
+import { getEnvironment } from '../config/environment.js';
+import { assertGatewayTransition } from '../gateway/gateway.state.js';
+
+const LEASE_MS = 2_000;
+const RETRY_MS = 500;
+const FAILURE_THRESHOLD = 2;
+
+@Injectable()
+export class AutomationService implements OnModuleInit, OnModuleDestroy {
+  private timer?: NodeJS.Timeout;
+  private busy = false;
+  private authorityFailures = 0;
+  constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
+
+  onModuleInit(): void {
+    if (getEnvironment().role !== 'worker') return;
+    this.timer = setInterval(() => void this.tick(), 200);
+    this.timer.unref();
+    void this.tick();
+  }
+  onModuleDestroy(): void { if (this.timer) clearInterval(this.timer); }
+
+  async assertChannelActive(manager: EntityManager, projectId: string): Promise<void> {
+    const channel = await manager.findOneBy(ChannelStateEntity, { projectId });
+    if (channel && channel.status !== 'ACTIVE') {
+      throw new HttpException({ statusCode: 503, code: 'CHANNEL_PAUSED', message: 'Project channel is not active' }, HttpStatus.SERVICE_UNAVAILABLE);
+    }
+  }
+
+  async scheduleUnknown(manager: EntityManager, request: GatewayRequestEntity, trustedResponseId: string | null): Promise<void> {
+    await manager.save(manager.create(AutomationTaskEntity, {
+      id: randomUUID(), projectId: request.projectId, gatewayRequestId: request.id,
+      type: 'RECONCILE_CALL', status: trustedResponseId ? 'PENDING' : 'MANUAL_REQUIRED',
+      ruleId: trustedResponseId ? 'AUT-003' : 'AUT-007', operationKey: `reconcile:${request.id}`,
+      payload: trustedResponseId ? { upstream_response_id: trustedResponseId } : { reason: 'TRUSTED_RESPONSE_ID_MISSING' },
+      attemptCount: 0, maxAttempts: 3, availableAt: new Date(), expiresAt: new Date(Date.now() + 10 * 60_000), leaseOwner: null,
+      leaseExpiresAt: null, currentAttemptId: null,
+      lastErrorCode: trustedResponseId ? null : 'TRUSTED_RESPONSE_ID_MISSING',
+    }));
+  }
+
+  async runOne(): Promise<boolean> {
+    const claimed = await this.claim();
+    if (!claimed) return false;
+    try {
+      if (claimed.task.type === 'RECONCILE_CALL') await this.reconcile(claimed.task, claimed.attemptId);
+      else if (claimed.task.type === 'PROBE_UPSTREAM') await this.probe(claimed.task, claimed.attemptId);
+      else await this.evaluateRecovery(claimed.task, claimed.attemptId);
+    } catch (error) {
+      const detail = error instanceof Error ? error.message.replace(/[^A-Za-z0-9_:-]/g, '_').slice(0, 64) : 'unknown';
+      process.stderr.write(`${JSON.stringify({ level: 'error', event: 'automation_attempt_failed', task_type: claimed.task.type, detail })}\n`);
+      await this.failAttempt(claimed.task.id, claimed.attemptId, 'AUTOMATION_ATTEMPT_FAILED');
+    }
+    return true;
+  }
+
+  private async tick(): Promise<void> {
+    if (this.busy) return;
+    this.busy = true;
+    try { await this.runOne(); this.authorityFailures = 0; }
+    catch (error) {
+      this.authorityFailures += 1;
+      process.stderr.write(`${JSON.stringify({ level: 'error', event: 'automation_authority_unavailable', worker_id: getEnvironment().instanceId, error: error instanceof Error ? error.name : 'unknown' })}\n`);
+      if (this.authorityFailures >= 3) {
+        process.stderr.write(`${JSON.stringify({ level: 'error', event: 'automation_worker_restart_requested', worker_id: getEnvironment().instanceId })}\n`);
+        process.exit(1);
+      }
+    } finally { this.busy = false; }
+  }
+
+  private async claim(): Promise<{ task: AutomationTaskEntity; attemptId: string } | null> {
+    const workerId = getEnvironment().instanceId;
+    return this.dataSource.transaction(async (manager) => {
+      await manager.createQueryBuilder().update(AutomationTaskEntity)
+        .set({ status: 'MANUAL_REQUIRED', lastErrorCode: 'TASK_DEADLINE_EXCEEDED', leaseOwner: null, leaseExpiresAt: null })
+        .where("status IN ('PENDING','RETRY_WAIT','RUNNING') AND expires_at <= now()")
+        .execute();
+      const rows = await manager.query(`SELECT id FROM automation_tasks
+        WHERE expires_at > now() AND ((status = 'PENDING' AND available_at <= now())
+           OR (status = 'RETRY_WAIT' AND available_at <= now())
+           OR (status = 'RUNNING' AND lease_expires_at < now()))
+        ORDER BY available_at, created_at FOR UPDATE SKIP LOCKED LIMIT 1`) as Array<{ id: string }>;
+      if (!rows[0]) return null;
+      const task = await manager.findOneByOrFail(AutomationTaskEntity, { id: rows[0].id });
+      if (task.status === 'RUNNING' && task.currentAttemptId) {
+        await manager.update(AutomationAttemptEntity, { id: task.currentAttemptId, outcome: 'RUNNING' }, {
+          outcome: 'STALE', errorCode: 'LEASE_EXPIRED', finishedAt: new Date(),
+        });
+      }
+      const attemptId = randomUUID();
+      task.status = 'RUNNING'; task.leaseOwner = workerId; task.leaseExpiresAt = new Date(Date.now() + LEASE_MS);
+      task.attemptCount += 1; task.currentAttemptId = attemptId; task.lastErrorCode = null;
+      await manager.save(task);
+      await manager.save(manager.create(AutomationAttemptEntity, {
+        id: attemptId, taskId: task.id, attemptNumber: task.attemptCount, workerId,
+        outcome: 'RUNNING', errorCode: null, finishedAt: null,
+      }));
+      return { task, attemptId };
+    });
+  }
+
+  private async reconcile(task: AutomationTaskEntity, attemptId: string): Promise<void> {
+    const responseId = task.payload.upstream_response_id;
+    if (typeof responseId !== 'string' || !/^hresp_[0-9a-f-]+$/.test(responseId)) return this.manual(task.id, attemptId, 'TRUSTED_RESPONSE_ID_INVALID');
+    const base = getEnvironment().harnessBaseUrl;
+    if (!base) throw new Error('harness_disabled');
+    const response = await fetch(`${base.replace(/\/$/, '')}/v1/responses/${responseId}`, { redirect: 'error', signal: AbortSignal.timeout(1_500) });
+    if (!response.ok) { await response.body?.cancel(); throw new Error(`reconcile_${response.status}`); }
+    const parsed = await response.json() as Record<string, unknown>;
+    if (parsed.id !== responseId || parsed.status !== 'completed' || typeof parsed.output_text !== 'string' || !parsed.usage) throw new Error('invalid_reconcile_response');
+    await this.dataSource.transaction(async (manager) => {
+      const current = await this.owned(manager, task.id, attemptId);
+      const request = await manager.findOneByOrFail(GatewayRequestEntity, { id: task.gatewayRequestId! });
+      await manager.createQueryBuilder().insert().into(AutomationActionEntity).values({ id: randomUUID(), operationKey: current.operationKey, taskId: current.id, actionType: 'CONFIRM_EXECUTION' }).orIgnore().execute();
+      if (request.state === 'EXECUTION_UNKNOWN') {
+        assertGatewayTransition(request.state, 'EXECUTION_CONFIRMED');
+        request.state = 'EXECUTION_CONFIRMED'; request.upstreamResponseId = responseId;
+        request.outputText = parsed.output_text as string; request.usage = parsed.usage as Record<string, number>; request.errorCode = null;
+        await manager.save(request);
+        await manager.save(manager.create(CallTransitionEntity, {
+          id: randomUUID(), gatewayRequestId: request.id, projectId: request.projectId,
+          fromState: 'EXECUTION_UNKNOWN', toState: 'EXECUTION_CONFIRMED', operationId: `automation:${current.operationKey}`,
+          metadata: { task_id: current.id, worker_id: current.leaseOwner ?? 'unknown' },
+        }));
+      }
+      await this.succeed(manager, current, attemptId);
+    });
+  }
+
+  private async probe(task: AutomationTaskEntity, attemptId: string): Promise<void> {
+    const base = getEnvironment().harnessBaseUrl;
+    if (!base) throw new Error('harness_disabled');
+    await this.dataSource.transaction(async (manager) => {
+      const current = await this.owned(manager, task.id, attemptId);
+      const channel = await manager.findOneBy(ChannelStateEntity, { projectId: task.projectId });
+      if (!channel || !['AUTO_PAUSED', 'PROBING'].includes(channel.status)) return this.succeed(manager, current, attemptId);
+      channel.status = 'PROBING'; channel.probeAttempts += 1; await manager.save(channel);
+    });
+    const response = await fetch(`${base.replace(/\/$/, '')}/health/live`, { redirect: 'error', signal: AbortSignal.timeout(1_000) });
+    if (!response.ok) { await response.body?.cancel(); throw new Error('probe_failed'); }
+    await response.body?.cancel();
+    await this.dataSource.transaction(async (manager) => {
+      const current = await this.owned(manager, task.id, attemptId);
+      const channel = await manager.findOneByOrFail(ChannelStateEntity, { projectId: task.projectId });
+      if (channel.status === 'PROBING') { channel.status = 'RECOVERING'; channel.lastReason = 'PROBE_SUCCEEDED'; await manager.save(channel); }
+      await manager.createQueryBuilder().insert().into(AutomationTaskEntity).values({
+        id: randomUUID(), projectId: task.projectId, gatewayRequestId: null, type: 'EVALUATE_RECOVERY', status: 'PENDING', ruleId: 'AUT-006',
+        operationKey: `recover:${task.projectId}:${current.id}`, payload: {}, attemptCount: 0, maxAttempts: 1,
+        availableAt: new Date(Date.now() + 500), expiresAt: new Date(Date.now() + 2 * 60_000), leaseOwner: null, leaseExpiresAt: null, currentAttemptId: null, lastErrorCode: null,
+      }).orIgnore().execute();
+      await this.succeed(manager, current, attemptId);
+    });
+  }
+
+  private async evaluateRecovery(task: AutomationTaskEntity, attemptId: string): Promise<void> {
+    await this.dataSource.transaction(async (manager) => {
+      const current = await this.owned(manager, task.id, attemptId);
+      const channel = await manager.findOneBy(ChannelStateEntity, { projectId: task.projectId });
+      if (channel?.status === 'RECOVERING') { channel.status = 'ACTIVE'; channel.consecutiveFailures = 0; channel.lastReason = 'CONTROLLED_RECOVERY'; await manager.save(channel); }
+      await this.succeed(manager, current, attemptId);
+    });
+  }
+
+  private async failAttempt(taskId: string, attemptId: string, code: string): Promise<void> {
+    await this.dataSource.transaction(async (manager) => {
+      let task: AutomationTaskEntity;
+      try { task = await this.owned(manager, taskId, attemptId); } catch { return; }
+      const attempt = await manager.findOneByOrFail(AutomationAttemptEntity, { id: attemptId });
+      const exhausted = task.attemptCount >= task.maxAttempts;
+      attempt.outcome = exhausted ? 'MANUAL_REQUIRED' : 'RETRY'; attempt.errorCode = code; attempt.finishedAt = new Date();
+      task.status = exhausted ? 'MANUAL_REQUIRED' : 'RETRY_WAIT'; task.lastErrorCode = code;
+      task.availableAt = new Date(Date.now() + RETRY_MS); task.leaseOwner = null; task.leaseExpiresAt = null;
+      await manager.save([attempt, task]);
+      if (task.type === 'RECONCILE_CALL') await this.recordChannelFailure(manager, task.projectId, code);
+    });
+  }
+
+  private async recordChannelFailure(manager: EntityManager, projectId: string, code: string): Promise<void> {
+    let channel = await manager.findOneBy(ChannelStateEntity, { projectId });
+    if (!channel) channel = manager.create(ChannelStateEntity, { id: randomUUID(), projectId, status: 'ACTIVE', consecutiveFailures: 0, probeAttempts: 0, lastReason: null });
+    channel.consecutiveFailures += 1; channel.lastReason = code;
+    if (channel.status === 'ACTIVE' && channel.consecutiveFailures >= FAILURE_THRESHOLD) {
+      channel.status = 'AUTO_PAUSED';
+      await manager.createQueryBuilder().insert().into(AutomationTaskEntity).values({
+        id: randomUUID(), projectId, gatewayRequestId: null, type: 'PROBE_UPSTREAM', status: 'PENDING', ruleId: 'AUT-005',
+        operationKey: `probe:${projectId}:${channel.consecutiveFailures}`, payload: {}, attemptCount: 0, maxAttempts: 3,
+        availableAt: new Date(Date.now() + 2_000), expiresAt: new Date(Date.now() + 2 * 60_000), leaseOwner: null, leaseExpiresAt: null, currentAttemptId: null, lastErrorCode: null,
+      }).orIgnore().execute();
+    }
+    await manager.save(channel);
+  }
+
+  private async manual(taskId: string, attemptId: string, code: string): Promise<void> {
+    await this.dataSource.transaction(async (manager) => {
+      const task = await this.owned(manager, taskId, attemptId);
+      const attempt = await manager.findOneByOrFail(AutomationAttemptEntity, { id: attemptId });
+      task.status = 'MANUAL_REQUIRED'; task.lastErrorCode = code; task.leaseOwner = null; task.leaseExpiresAt = null;
+      attempt.outcome = 'MANUAL_REQUIRED'; attempt.errorCode = code; attempt.finishedAt = new Date();
+      await manager.save([task, attempt]);
+    });
+  }
+
+  private async owned(manager: EntityManager, taskId: string, attemptId: string): Promise<AutomationTaskEntity> {
+    const task = await manager.findOneByOrFail(AutomationTaskEntity, { id: taskId });
+    if (task.status !== 'RUNNING' || task.currentAttemptId !== attemptId || task.leaseOwner !== getEnvironment().instanceId) throw new Error('stale_worker');
+    return task;
+  }
+  private async succeed(manager: EntityManager, task: AutomationTaskEntity, attemptId: string): Promise<void> {
+    const attempt = await manager.findOneByOrFail(AutomationAttemptEntity, { id: attemptId });
+    attempt.outcome = 'SUCCEEDED'; attempt.finishedAt = new Date();
+    task.status = 'SUCCEEDED'; task.leaseOwner = null; task.leaseExpiresAt = null; task.lastErrorCode = null;
+    await manager.save([attempt, task]);
+  }
+}

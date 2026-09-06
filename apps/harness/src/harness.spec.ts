@@ -34,5 +34,8 @@ describe('HarnessStore', () => {
     store.setScenario('fault-1', 'timeout_after_execution');
     expect(store.takeScenario('fault-1')).toBe('timeout_after_execution');
     expect(store.takeScenario('fault-1')).toBeUndefined();
+    store.setScenario('fault-2', 'timeout_without_response_id');
+    expect(store.takeScenario('fault-2')).toBe('timeout_without_response_id');
+    expect(store.takeScenario('fault-2')).toBeUndefined();
   });
 });

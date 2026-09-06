@@ -5,6 +5,8 @@ import { AccessFoundation1760100000000 } from './migrations/1760100000000-access
 import { TokenStatus1760101000000 } from './migrations/1760101000000-token-status.js';
 import { UpstreamProbes1760102000000 } from './migrations/1760102000000-upstream-probes.js';
 import { GatewayFoundation1760200000000 } from './migrations/1760200000000-gateway-foundation.js';
+import { AutomationFoundation1760300000000 } from './migrations/1760300000000-automation-foundation.js';
+import { AutomationDeadline1760301000000 } from './migrations/1760301000000-automation-deadline.js';
 import { ACCESS_ENTITIES } from '../access/access.entities.js';
 
 const databaseUrl =
@@ -17,6 +19,7 @@ const dataSource = new DataSource({
   ssl: process.env.DATABASE_SSL === 'true' ? { rejectUnauthorized: true } : false,
   synchronize: false,
   logging: false,
+  extra: { connectionTimeoutMillis: 2_000, query_timeout: 2_000, statement_timeout: 2_000, keepAlive: true },
   entities: ACCESS_ENTITIES,
   migrations: [
     InitialFoundation1760000000000,
@@ -24,6 +27,8 @@ const dataSource = new DataSource({
     TokenStatus1760101000000,
     UpstreamProbes1760102000000,
     GatewayFoundation1760200000000,
+    AutomationFoundation1760300000000,
+    AutomationDeadline1760301000000,
   ],
 });
 

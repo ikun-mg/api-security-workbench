@@ -15,6 +15,7 @@ import { getEnvironment } from '../config/environment.js';
 import type { ProjectTokenContext } from '../projects/project-token.context.js';
 import type { GatewayResponseDto } from './gateway.dto.js';
 import { assertGatewayTransition, canonicalRequestDigest } from './gateway.state.js';
+import { AutomationService } from '../automation/automation.service.js';
 
 const IDEMPOTENCY_KEY = /^[A-Za-z0-9._:-]{1,128}$/;
 
@@ -29,6 +30,7 @@ export class GatewayService {
     @InjectRepository(GatewayRequestEntity) private readonly requests: Repository<GatewayRequestEntity>,
     @InjectRepository(AuditEventEntity) private readonly auditEvents: Repository<AuditEventEntity>,
     @InjectDataSource() private readonly dataSource: DataSource,
+    private readonly automation: AutomationService,
   ) {}
 
   async create(
@@ -80,6 +82,7 @@ export class GatewayService {
       if (!policy || !upstream) {
         throw coded(HttpStatus.SERVICE_UNAVAILABLE, 'CHANNEL_PAUSED', 'Project channel is not configured');
       }
+      await this.automation.assertChannelActive(manager, context.project.id);
       if (policy.allowedEndpoint !== '/v1/responses' || input.model !== policy.allowedModel) {
         throw coded(HttpStatus.FORBIDDEN, 'POLICY_DENIED', 'Request is outside the allowed policy');
       }
@@ -141,6 +144,7 @@ export class GatewayService {
 
     if (prepared.replay) return this.format(prepared.request, true);
 
+    let trustedResponseId: string | null = null;
     try {
       const response = await fetch(`${environment.harnessBaseUrl.replace(/\/$/, '')}/v1/responses`, {
         method: 'POST',
@@ -151,6 +155,8 @@ export class GatewayService {
         body: JSON.stringify({ model: input.model, input: input.input, max_output_tokens: input.max_output_tokens,
           stream: false, store: true, tools: [] }),
       });
+      const responseIdHeader = response.headers.get('x-harness-response-id');
+      if (responseIdHeader && /^hresp_[0-9a-f-]+$/.test(responseIdHeader)) trustedResponseId = responseIdHeader;
       if (!response.ok) {
         await response.body?.cancel();
         const failed = await this.finalize(prepared.request.id, 'CONFIRMED_NOT_EXECUTED', {
@@ -170,6 +176,7 @@ export class GatewayService {
     } catch {
       const unknown = await this.finalize(prepared.request.id, 'EXECUTION_UNKNOWN', {
         errorCode: 'UPSTREAM_RESULT_UNKNOWN',
+        upstreamResponseId: trustedResponseId,
       });
       return this.format(unknown, false);
     }
@@ -194,6 +201,9 @@ export class GatewayService {
         .set({ ...values, state }).where('id = :id AND state = :expected', { id, expected: 'SENDING' }).execute();
       if (update.affected !== 1) throw coded(HttpStatus.SERVICE_UNAVAILABLE, 'AUTHORITY_UNAVAILABLE', 'Gateway state changed concurrently');
       await manager.save(this.transition(manager, request, 'SENDING', state, 3, { error_code: values.errorCode ?? null }));
+      if (state === 'EXECUTION_UNKNOWN') {
+        await this.automation.scheduleUnknown(manager, request, values.upstreamResponseId ?? null);
+      }
       Object.assign(request, values, { state });
       return request;
     });

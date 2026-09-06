@@ -31,7 +31,7 @@ export interface HarnessResponse {
 export class HarnessStore {
   private readonly records = new Map<string, HarnessRecord>();
   private readonly responses = new Map<string, HarnessResponse>();
-  private readonly scenarios = new Map<string, 'timeout_after_execution'>();
+  private readonly scenarios = new Map<string, 'timeout_after_execution' | 'timeout_without_response_id'>();
 
   create(testRunId: string, clientRequestId?: string): HarnessRecord {
     const id = `hresp_${randomUUID()}`;
@@ -86,11 +86,11 @@ export class HarnessStore {
     return [...this.records.values()].filter((record) => record.clientRequestId === clientRequestId);
   }
 
-  setScenario(clientRequestId: string, scenario: 'timeout_after_execution'): void {
+  setScenario(clientRequestId: string, scenario: 'timeout_after_execution' | 'timeout_without_response_id'): void {
     this.scenarios.set(clientRequestId, scenario);
   }
 
-  takeScenario(clientRequestId?: string): 'timeout_after_execution' | undefined {
+  takeScenario(clientRequestId?: string): 'timeout_after_execution' | 'timeout_without_response_id' | undefined {
     if (!clientRequestId) return undefined;
     const scenario = this.scenarios.get(clientRequestId);
     this.scenarios.delete(clientRequestId);

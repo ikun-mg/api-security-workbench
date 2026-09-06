@@ -49,6 +49,7 @@ services:
 
   worker:
     image: api-security-control-api:latest
+    restart: on-failure:5
     command: ["npm", "run", "start:worker", "--workspace", "@secure-gateway/api"]
     environment:
       <<: *api-environment
@@ -57,7 +58,21 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-    networks: [authority]
+    networks: [authority, edge]
+
+  worker-secondary:
+    image: api-security-control-api:latest
+    restart: on-failure:5
+    profiles: [multi-worker]
+    command: ["npm", "run", "start:worker", "--workspace", "@secure-gateway/api"]
+    environment:
+      <<: *api-environment
+      APP_ROLE: worker
+      APP_INSTANCE_ID: compose-worker-2
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [authority, edge]
 
   api-secondary:
     image: api-security-control-api:latest

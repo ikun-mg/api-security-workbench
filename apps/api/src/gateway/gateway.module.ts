@@ -11,10 +11,12 @@ import {
 import { ProjectsModule } from '../projects/projects.module.js';
 import { GatewayController } from './gateway.controller.js';
 import { GatewayService } from './gateway.service.js';
+import { AutomationModule } from '../automation/automation.module.js';
 
 @Module({
   imports: [
     ProjectsModule,
+    AutomationModule,
     TypeOrmModule.forFeature([
       GatewayRequestEntity,
       IdempotencyRecordEntity,

@@ -62,7 +62,10 @@ function harness(rate: number, concurrency: number) {
     },
   } as unknown as DataSource;
   const audit = { create: (v: object) => v, save: vi.fn().mockResolvedValue({}) } as unknown as Repository<AuditEventEntity>;
-  const services = [0, 1].map(() => new GatewayService({} as Repository<GatewayRequestEntity>, audit, db));
+  const automation = { assertChannelActive: async () => undefined, scheduleUnknown: async () => undefined };
+  const services = [0, 1].map(() => new GatewayService(
+    {} as Repository<GatewayRequestEntity>, audit, db, automation as never,
+  ));
   const context = { project: { id: 'project-a' }, token: { id: 'token-a' } } as ProjectTokenContext;
   return { services, context, input, rows, bindings, audit };
 }

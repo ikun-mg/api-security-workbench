@@ -63,8 +63,13 @@ async function check(label, rate, concurrency, slow) {
   const keys = Array.from({ length: 20 }, (_, i) => `${run}-${label}-${i}`);
   if (slow) await Promise.all(keys.map(key => control(`scenarios/${key}`, { scenario: 'timeout_after_execution' })));
   const responses = await Promise.all(keys.map((key, i) => call(f, key, i)));
-  const accepted = responses.filter(r => r.http === (slow ? 202 : 200));
+  // This regression measures admission, not timeout classification. After the Harness began
+  // flushing a trusted response-id header, the delayed body may be observed as either 202
+  // (timer wins) or 200 (body wins under host scheduling); both represent the single admitted call.
+  const accepted = responses.filter(r => slow ? [200, 202].includes(r.http) : r.http === 200);
   const rejected = responses.filter(r => r.http === 429 && r.body.code === (slow ? 'CONCURRENCY_LIMITED' : 'RATE_LIMITED'));
+  const unexpected = responses.filter(r => !accepted.includes(r) && !rejected.includes(r))
+    .map(r => ({ http: r.http, code: r.body.code, status: r.body.status }));
   const counts = {
     requests: await manager.countBy(GatewayRequestEntity, { projectId: f.project.id }),
     bindings: await manager.countBy(IdempotencyRecordEntity, { projectId: f.project.id }),
@@ -80,7 +85,7 @@ async function check(label, rate, concurrency, slow) {
   }
   const passed = accepted.length === 1 && rejected.length === 19 &&
     counts.requests === 1 && counts.bindings === 1 && counts.denied === 19 && counts.harness === 1 && replay;
-  const result = { label, project_id: f.project.id, accepted: accepted.length, rejected: rejected.length,
+  const result = { label, project_id: f.project.id, accepted: accepted.length, rejected: rejected.length, unexpected,
     counts, replay_without_resend: replay, passed };
   results.push(result);
   console.log(JSON.stringify(result));

@@ -7,6 +7,7 @@ import { HealthModule } from './health/health.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { ProjectsModule } from './projects/projects.module.js';
 import { GatewayModule } from './gateway/gateway.module.js';
+import { AutomationModule } from './automation/automation.module.js';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { GatewayModule } from './gateway/gateway.module.js';
     AuthModule,
     ProjectsModule,
     GatewayModule,
+    AutomationModule,
   ],
 })
 export class AppModule implements NestModule {

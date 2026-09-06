@@ -22,6 +22,8 @@ export type GatewayState =
   | 'CONFIRMED_NOT_EXECUTED'
   | 'MANUAL_REVIEW'
   | 'CLOSED';
+export type AutomationTaskStatus = 'PENDING' | 'RUNNING' | 'RETRY_WAIT' | 'SUCCEEDED' | 'FAILED' | 'MANUAL_REQUIRED' | 'CANCELLED';
+export type ChannelStatus = 'ACTIVE' | 'AUTO_PAUSED' | 'PROBING' | 'RECOVERING' | 'MANUAL_HOLD' | 'DISABLED';
 
 @Entity('users')
 export class UserEntity {
@@ -193,6 +195,60 @@ export class CallTransitionEntity {
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
 }
 
+@Entity('automation_tasks')
+export class AutomationTaskEntity {
+  @PrimaryColumn('uuid') id!: string;
+  @Index() @Column({ name: 'project_id', type: 'uuid' }) projectId!: string;
+  @Index() @Column({ name: 'gateway_request_id', type: 'uuid', nullable: true }) gatewayRequestId!: string | null;
+  @Column({ type: 'varchar', length: 32 }) type!: 'RECONCILE_CALL' | 'PROBE_UPSTREAM' | 'EVALUATE_RECOVERY';
+  @Index() @Column({ type: 'varchar', length: 32 }) status!: AutomationTaskStatus;
+  @Column({ name: 'rule_id', type: 'varchar', length: 32 }) ruleId!: string;
+  @Column({ name: 'operation_key', type: 'varchar', length: 160, unique: true }) operationKey!: string;
+  @Column({ type: 'jsonb', default: () => "'{}'::jsonb" }) payload!: Record<string, unknown>;
+  @Column({ name: 'attempt_count', type: 'integer', default: 0 }) attemptCount!: number;
+  @Column({ name: 'max_attempts', type: 'integer', default: 3 }) maxAttempts!: number;
+  @Column({ name: 'available_at', type: 'timestamptz' }) availableAt!: Date;
+  @Column({ name: 'expires_at', type: 'timestamptz' }) expiresAt!: Date;
+  @Column({ name: 'lease_owner', type: 'varchar', length: 128, nullable: true }) leaseOwner!: string | null;
+  @Column({ name: 'lease_expires_at', type: 'timestamptz', nullable: true }) leaseExpiresAt!: Date | null;
+  @Column({ name: 'current_attempt_id', type: 'uuid', nullable: true }) currentAttemptId!: string | null;
+  @Column({ name: 'last_error_code', type: 'varchar', length: 64, nullable: true }) lastErrorCode!: string | null;
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
+  @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' }) updatedAt!: Date;
+}
+
+@Entity('automation_attempts')
+export class AutomationAttemptEntity {
+  @PrimaryColumn('uuid') id!: string;
+  @Index() @Column({ name: 'task_id', type: 'uuid' }) taskId!: string;
+  @Column({ name: 'attempt_number', type: 'integer' }) attemptNumber!: number;
+  @Column({ name: 'worker_id', type: 'varchar', length: 128 }) workerId!: string;
+  @Column({ type: 'varchar', length: 32 }) outcome!: 'RUNNING' | 'SUCCEEDED' | 'RETRY' | 'MANUAL_REQUIRED' | 'STALE';
+  @Column({ name: 'error_code', type: 'varchar', length: 64, nullable: true }) errorCode!: string | null;
+  @CreateDateColumn({ name: 'started_at', type: 'timestamptz' }) startedAt!: Date;
+  @Column({ name: 'finished_at', type: 'timestamptz', nullable: true }) finishedAt!: Date | null;
+}
+
+@Entity('automation_actions')
+export class AutomationActionEntity {
+  @PrimaryColumn('uuid') id!: string;
+  @Index({ unique: true }) @Column({ name: 'operation_key', type: 'varchar', length: 160 }) operationKey!: string;
+  @Column({ name: 'task_id', type: 'uuid' }) taskId!: string;
+  @Column({ name: 'action_type', type: 'varchar', length: 64 }) actionType!: string;
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
+}
+
+@Entity('channel_states')
+export class ChannelStateEntity {
+  @PrimaryColumn('uuid') id!: string;
+  @Index({ unique: true }) @Column({ name: 'project_id', type: 'uuid' }) projectId!: string;
+  @Column({ type: 'varchar', length: 32, default: 'ACTIVE' }) status!: ChannelStatus;
+  @Column({ name: 'consecutive_failures', type: 'integer', default: 0 }) consecutiveFailures!: number;
+  @Column({ name: 'probe_attempts', type: 'integer', default: 0 }) probeAttempts!: number;
+  @Column({ name: 'last_reason', type: 'varchar', length: 64, nullable: true }) lastReason!: string | null;
+  @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' }) updatedAt!: Date;
+}
+
 @Entity('audit_events')
 export class AuditEventEntity {
   @PrimaryColumn('uuid') id!: string;
@@ -220,5 +276,9 @@ export const ACCESS_ENTITIES = [
   GatewayRequestEntity,
   IdempotencyRecordEntity,
   CallTransitionEntity,
+  AutomationTaskEntity,
+  AutomationAttemptEntity,
+  AutomationActionEntity,
+  ChannelStateEntity,
   AuditEventEntity,
 ];

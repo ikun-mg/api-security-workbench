@@ -16,6 +16,7 @@ const environment = getEnvironment();
           entities: ACCESS_ENTITIES,
           synchronize: false,
           logging: false,
+          extra: { connectionTimeoutMillis: 2_000, query_timeout: 2_000, statement_timeout: 2_000, keepAlive: true },
         }),
       ]
     : [],

@@ -9,11 +9,13 @@ function send(
   response: ServerResponse,
   status: number,
   body: unknown,
+  headers: Record<string, string> = {},
 ): void {
   response.writeHead(status, {
     'content-type': 'application/json; charset=utf-8',
     'cache-control': 'no-store',
     'x-content-type-options': 'nosniff',
+    ...headers,
   });
   response.end(JSON.stringify(body));
 }
@@ -55,11 +57,24 @@ const server = createServer(async (request, response) => {
       store.stage(record, 'execution_accepted');
       const result = store.complete(record, body.input);
       store.stage(record, 'execution_completed');
-      if (store.takeScenario(clientRequestId) === 'timeout_after_execution') {
+      const scenario = store.takeScenario(clientRequestId);
+      if (scenario === 'timeout_after_execution') {
+        response.writeHead(200, {
+          'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store',
+          'x-content-type-options': 'nosniff', 'x-harness-response-id': result.id,
+        });
+        response.flushHeaders();
+        await new Promise((resolve) => setTimeout(resolve, 6_000));
+        store.stage(record, 'response_started');
+        response.end(JSON.stringify(result));
+        store.stage(record, 'response_completed');
+        return;
+      }
+      if (scenario === 'timeout_without_response_id') {
         await new Promise((resolve) => setTimeout(resolve, 6_000));
       }
       store.stage(record, 'response_started');
-      send(response, 200, result);
+      send(response, 200, result, { 'x-harness-response-id': result.id });
       store.stage(record, 'response_completed');
       return;
     }
@@ -100,10 +115,10 @@ const server = createServer(async (request, response) => {
         return send(response, 401, { error: 'control_auth_required' });
       }
       const body = await readJson(request);
-      if (body.scenario !== 'timeout_after_execution') {
+      if (body.scenario !== 'timeout_after_execution' && body.scenario !== 'timeout_without_response_id') {
         return send(response, 400, { error: 'unsupported_scenario' });
       }
-      store.setScenario(scenarioMatch[1], 'timeout_after_execution');
+      store.setScenario(scenarioMatch[1], body.scenario);
       return send(response, 200, { configured: true, client_request_id: scenarioMatch[1] });
     }
 
