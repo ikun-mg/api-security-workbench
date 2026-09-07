@@ -218,6 +218,9 @@ export class ProjectsService {
       outcome: event.outcome,
       resource_type: event.resourceType,
       resource_id: event.resourceId,
+      chain_sequence: event.chainSequence,
+      previous_hash: event.previousHash?.toString('hex') ?? null,
+      event_hash: event.eventHash.toString('hex'),
       created_at: event.createdAt,
     }));
   }

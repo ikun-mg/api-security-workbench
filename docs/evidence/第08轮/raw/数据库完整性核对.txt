@@ -1,0 +1,13 @@
+2026-09-07 PostgreSQL 权威查询
+
+audit_events | sequenced | hashed
+1185         | 1185      | 1185
+
+scopes | valid_scopes
+118    | 118
+
+active_round08_restore_containers
+0
+
+docker ps --filter name=api-security-restore-：无输出
+操作系统临时目录 api-security-backup-*：无输出

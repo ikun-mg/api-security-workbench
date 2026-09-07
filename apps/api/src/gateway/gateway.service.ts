@@ -159,16 +159,24 @@ export class GatewayService {
     if (prepared.replay) return this.format(prepared.request, true);
 
     let trustedResponseId: string | null = null;
+    const upstreamAbort = new AbortController();
+    let upstreamTimeout: ReturnType<typeof setTimeout> | undefined;
+    const upstreamDeadline = new Promise<never>((_, reject) => {
+      upstreamTimeout = setTimeout(() => {
+        upstreamAbort.abort();
+        reject(new Error('upstream_timeout'));
+      }, 5_000);
+    });
     try {
-      const response = await fetch(`${environment.harnessBaseUrl.replace(/\/$/, '')}/v1/responses`, {
+      const response = await Promise.race([fetch(`${environment.harnessBaseUrl.replace(/\/$/, '')}/v1/responses`, {
         method: 'POST',
         redirect: 'error',
-        signal: AbortSignal.timeout(5_000),
+        signal: upstreamAbort.signal,
         headers: { 'content-type': 'application/json', 'x-test-run-id': prepared.request.requestId,
           ...(input.client_request_id ? { 'x-client-request-id': input.client_request_id } : {}) },
         body: JSON.stringify({ model: input.model, input: input.input, max_output_tokens: input.max_output_tokens,
           stream: false, store: true, tools: [] }),
-      });
+      }), upstreamDeadline]);
       const responseIdHeader = response.headers.get('x-harness-response-id');
       if (responseIdHeader && /^hresp_[0-9a-f-]+$/.test(responseIdHeader)) trustedResponseId = responseIdHeader;
       if (!response.ok) {
@@ -178,7 +186,7 @@ export class GatewayService {
         });
         return this.format(failed, false);
       }
-      const text = await response.text();
+      const text = await Promise.race([response.text(), upstreamDeadline]);
       if (Buffer.byteLength(text, 'utf8') > 64 * 1024) throw new Error('response_too_large');
       const parsed = parseHarnessResponse(text);
       const completed = await this.finalize(prepared.request.id, 'EXECUTION_CONFIRMED', {
@@ -193,6 +201,8 @@ export class GatewayService {
         upstreamResponseId: trustedResponseId,
       });
       return this.format(unknown, false);
+    } finally {
+      if (upstreamTimeout) clearTimeout(upstreamTimeout);
     }
   }
 

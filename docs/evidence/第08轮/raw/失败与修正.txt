@@ -1,0 +1,18 @@
+2026-09-07 第 08 轮本地验收失败保留
+
+1. 第一次整体验收：第 04 轮慢正文请求预期 202，实际 200。
+   原文：Slow request unknown result expected '202' but received '200'.
+   诊断：Harness 记录 execution_completed 后延迟正文 6 秒；数据库却为 EXECUTION_CONFIRMED。仅依赖 fetch signal 中断正文不稳定。
+   修正：网关以独立期限 Promise 强制 5 秒总期限，并保留 AbortController 取消网络流。
+   复测：重新构建镜像后第 04 轮连续三次完整回归通过，随后整体验收通过。
+
+2. 第二次整体验收：重建容器后立即执行第 03 轮，出现 ResponseEnded。
+   修正：聚合入口增加两个 API、内部 Harness 能力端点和 Web 的 60 秒有界就绪等待。
+
+3. 第三次整体验收：错误地从宿主访问未暴露端口的 Harness，正确触发 60 秒就绪失败。
+   修正：改为在 Harness 容器内访问 127.0.0.1:4100/health/ready，不扩大端口暴露。
+
+4. 第四次整体验收：秘密扫描输出 no common secret patterns found in tracked files，但 rg 的无匹配退出码 1 泄漏为脚本退出码。
+   修正：无发现分支显式 exit 0；扫描器异常仍抛错，发现秘密仍 exit 1。
+
+以上失败未从记录中删除，也未计入通过结果。

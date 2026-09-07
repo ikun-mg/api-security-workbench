@@ -108,6 +108,8 @@ try {
   assert.equal(auditorDetail.status, 200);
   assert.equal(auditorDetail.json.tasks[0].attempts.length, 1);
   assert.deepEqual(auditorDetail.json.restricted_sections, []);
+  assert.match(auditorDetail.json.audit_events[0].event_hash, /^[0-9a-f]{64}$/);
+  assert.ok(Number(auditorDetail.json.audit_events[0].chain_sequence) >= 1);
 
   const memberTasks = await api(tokens.member, `/projects/${ids.project}/automation-tasks`);
   assert.equal(memberTasks.status, 404);

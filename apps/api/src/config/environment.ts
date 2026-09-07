@@ -18,6 +18,7 @@ export interface Environment {
   reauthWindowSeconds: number;
   upstreamMode: 'disabled' | 'harness';
   harnessBaseUrl?: string;
+  allowInsecureLocalDefaults: boolean;
 }
 
 function requiredSecret(
@@ -43,6 +44,7 @@ export function validateEnvironment(
   const sessionTtl = Number(env.USER_SESSION_TTL_MINUTES ?? 480);
   const reauthWindow = Number(env.REAUTH_WINDOW_SECONDS ?? 300);
   const upstreamMode = String(env.UPSTREAM_MODE ?? 'disabled');
+  const allowInsecureLocalDefaults = String(env.ALLOW_INSECURE_LOCAL_DEFAULTS ?? 'false') === 'true';
 
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
     throw new Error('PORT must be an integer between 1 and 65535');
@@ -69,6 +71,16 @@ export function validateEnvironment(
     }
   }
 
+  const knownLocalDefaults = [
+    'gateway-local-only',
+    'local-compose-jwt-secret-at-least-32-chars',
+    'local-compose-token-pepper-at-least-32',
+    'BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=',
+  ];
+  if (nodeEnv === 'production' && !allowInsecureLocalDefaults && knownLocalDefaults.some((value) => Object.values(env).some((entry) => String(entry).includes(value)))) {
+    throw new Error('Known local defaults require ALLOW_INSECURE_LOCAL_DEFAULTS=true and must not be used for external deployment');
+  }
+
   requiredSecret(env, 'JWT_SECRET');
   requiredSecret(env, 'TOKEN_PEPPER');
   const masterKey = requiredSecret(env, 'CREDENTIAL_MASTER_KEY', 44);
@@ -88,6 +100,7 @@ export function validateEnvironment(
     USER_SESSION_TTL_MINUTES: String(sessionTtl),
     REAUTH_WINDOW_SECONDS: String(reauthWindow),
     UPSTREAM_MODE: upstreamMode,
+    ALLOW_INSECURE_LOCAL_DEFAULTS: String(allowInsecureLocalDefaults),
   };
 }
 
@@ -113,5 +126,6 @@ export function getEnvironment(): Environment {
     reauthWindowSeconds: Number(process.env.REAUTH_WINDOW_SECONDS ?? 300),
     upstreamMode: (process.env.UPSTREAM_MODE ?? 'disabled') as 'disabled' | 'harness',
     harnessBaseUrl: process.env.HARNESS_BASE_URL,
+    allowInsecureLocalDefaults: process.env.ALLOW_INSECURE_LOCAL_DEFAULTS === 'true',
   };
 }

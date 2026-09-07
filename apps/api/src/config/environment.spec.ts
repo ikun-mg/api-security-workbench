@@ -30,4 +30,10 @@ describe('environment validation', () => {
       }),
     ).toThrow('HARNESS_BASE_URL must be an HTTP(S) URL without credentials');
   });
+
+  it('rejects known local defaults in production unless local use is explicit', () => {
+    const environment = { ...baseEnvironment(), NODE_ENV: 'production', JWT_SECRET: 'local-compose-jwt-secret-at-least-32-chars' };
+    expect(() => validateEnvironment(environment)).toThrow('Known local defaults require');
+    expect(validateEnvironment({ ...environment, ALLOW_INSECURE_LOCAL_DEFAULTS: 'true' }).ALLOW_INSECURE_LOCAL_DEFAULTS).toBe('true');
+  });
 });

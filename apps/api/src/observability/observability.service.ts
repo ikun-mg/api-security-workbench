@@ -153,7 +153,8 @@ function publicTask(row: AutomationTaskEntity, attempts: AutomationAttemptEntity
 }
 function publicAudit(row: AuditEventEntity) {
   return { id: row.id, request_id: row.requestId, action: row.action, outcome: row.outcome,
-    resource_type: row.resourceType, resource_id: row.resourceId, created_at: row.createdAt };
+    resource_type: row.resourceType, resource_id: row.resourceId, chain_sequence: row.chainSequence,
+    previous_hash: row.previousHash?.toString('hex') ?? null, event_hash: row.eventHash.toString('hex'), created_at: row.createdAt };
 }
 export function safeTransitionMetadata(metadata: Record<string, unknown>): Record<string, unknown> {
   const allowed = ['policy_version', 'instance_id', 'error_code', 'task_id', 'worker_id'];

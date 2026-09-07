@@ -268,6 +268,9 @@ export class AuditEventEntity {
   @Column({ name: 'resource_type', type: 'varchar', length: 64 }) resourceType!: string;
   @Column({ name: 'resource_id', type: 'varchar', length: 128, nullable: true }) resourceId!: string | null;
   @Column({ type: 'jsonb', default: () => "'{}'::jsonb" }) metadata!: Record<string, unknown>;
+  @Column({ name: 'chain_sequence', type: 'bigint' }) chainSequence!: string;
+  @Column({ name: 'previous_hash', type: 'bytea', nullable: true }) previousHash!: Buffer | null;
+  @Column({ name: 'event_hash', type: 'bytea' }) eventHash!: Buffer;
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
 }
 

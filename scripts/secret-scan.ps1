@@ -18,3 +18,4 @@ if ($findings) {
 }
 
 Write-Output 'no common secret patterns found in tracked files'
+exit 0

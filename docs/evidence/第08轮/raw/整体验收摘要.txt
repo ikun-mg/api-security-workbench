@@ -1,0 +1,21 @@
+2026-09-07 scripts/acceptance-local.ps1 最终运行 exit 0
+
+repository-verification: PASS
+- API 30/30
+- Harness 4/4
+- Web 5/5
+- typecheck/build/git diff check: PASS
+compose-configuration/build-api/build-harness/build-web/migrations/start-system/system-readiness: PASS
+round03-access: 21 项 PASS
+round04-gateway: 13 组 PASS
+round04-quota:
+{"label":"concurrency","accepted":1,"rejected":19,"counts":{"requests":1,"bindings":1,"denied":19,"harness":1},"replay_without_resend":true,"passed":true}
+{"label":"rate","accepted":1,"rejected":19,"counts":{"requests":1,"bindings":1,"denied":19,"harness":1},"replay_without_resend":true,"passed":true}
+round05-automation: trusted reconcile, duplicate suppression, lease takeover, two workers, pause, capability recovery and revoked credential checks PASS
+round06-observability: role boundary, redaction, JSON/CSV digest, formula neutralization, audit and node roles PASS
+round07-security: revoke linearization, post-revoke zero send, owner transfer single winner, cross-instance logout PASS
+round08-recovery:
+{"backup_sha256":"1920bb080edd5c32f5696c91ebf0d6ca6b0c45473caa4ec6cc40ccaf4ae658ed","tampered_copy_rejected":true,"isolated_cluster":true,"restored_counts":[1,1,1,1,1,20],"revoked_token_preserved":true,"audit_chain_valid":true,"audit_head_matches":true,"primary_restore_not_used":true,"passed":true}
+secret-scan: no common secret patterns found in tracked files, PASS
+final:
+{"local_acceptance":"passed","real_upstream":false,"physical_nodes":false,"human_wf09":false}
