@@ -1,0 +1,9 @@
+2026-09-07
+authentication:
+{"cross_instance_throttle":true,"concurrent_threshold_exact":true,"no_session_while_blocked":true,"opaque_unknown_subject":true,"mandatory_admin_mfa":true,"csp_and_security_headers":true,"hostile_origin_not_allowed":true,"passed":true}
+browser:
+{"real_edge_login":true,"authoritative_project_rendered":true,"in_memory_session_cleared_on_reload":true,"browser_page_errors":0,"passed":true}
+fixture:
+{"fixture_disabled":true}
+secret_scan:
+no common secret patterns found in tracked files

@@ -6,6 +6,7 @@ const projectId = '11111111-1111-4111-8111-111111111111';
 const requestId = '22222222-2222-4222-8222-222222222222';
 let taskAllowed = true;
 let taskFailure = 0;
+let adminNeedsMfa = false;
 
 function response(body: unknown) {
   return { ok: true, status: 200, json: async () => body, headers: new Headers(), blob: async () => new Blob() };
@@ -15,10 +16,14 @@ describe('App evidence workbench', () => {
   beforeEach(() => {
     taskAllowed = true;
     taskFailure = 0;
+    adminNeedsMfa = false;
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
       if (url.endsWith('/health/live')) return response({ status: 'ok' });
       if (url.endsWith('/auth/login')) return response({ token: 'usr_test' });
+      if (url.endsWith('/auth/me')) return response({ system_role: adminNeedsMfa ? 'SYSTEM_ADMIN' : 'NONE', mfa_enabled: !adminNeedsMfa });
+      if (url.endsWith('/auth/mfa/enroll')) return response({ secret: 'TESTTOTPSECRET', otpauth_uri: 'otpauth://totp/test' });
+      if (url.endsWith('/auth/mfa/confirm')) { adminNeedsMfa = false; return response({ mfa_enabled: true }); }
       if (url.endsWith('/auth/logout')) return response({ revoked: true });
       if (url.endsWith('/projects')) return response([{ id: projectId, name: '安全验证项目', slug: 'secure', status: 'ACTIVE' }]);
       if (url.includes('/observability/overview')) return response({ counts: { calls: 1, execution_unknown: 1, denied_events: 2, automation_tasks: 1, manual_required: 0 }, channel: { status: 'ACTIVE', consecutive_failures: 0, probe_attempts: 0 }, updated_at: '2026-09-06T00:00:00.000Z', data_scope: { authority: 'REAL_POSTGRESQL', upstream: 'SIMULATED_HARNESS', missing: [] } });
@@ -105,5 +110,22 @@ describe('App evidence workbench', () => {
     expect(logout?.[1]).toMatchObject({ method: 'POST' });
     expect(new Headers(logout?.[1]?.headers).get('authorization')).toBe('Bearer usr_test');
     expect(wrapper.find('form').exists()).toBe(true);
+  });
+
+  it('forces an administrator through MFA enrollment before loading projects', async () => {
+    adminNeedsMfa = true;
+    const wrapper = mount(App);
+    await flushPromises();
+    await wrapper.get('input[type=email]').setValue('admin@example.test');
+    await wrapper.get('input[type=password]').setValue('correct horse battery staple');
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+
+    expect(wrapper.text()).toContain('管理员安全初始化');
+    expect(wrapper.get('input[readonly]').element.value).toBe('TESTTOTPSECRET');
+    await wrapper.get('input[inputmode=numeric]').setValue('123456');
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+    expect(wrapper.text()).toContain('安全验证项目');
   });
 });

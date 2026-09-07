@@ -1,0 +1,5 @@
+2026-09-07
+1. Docker combined API/Web build initially failed with Docker Desktop gRPC header/non-printable ASCII error. API and Web builds were rerun separately and succeeded; migration then executed once.
+2. Direct Node WebSocket connection to Edge DevTools failed twice during the first browser harness implementation. The harness was replaced with playwright-core driving the installed Edge executable.
+3. First Playwright run failed because project text resolved to both a hidden option and a visible strong element. Locator was narrowed to the visible project context; rerun passed.
+4. First full acceptance reached Round 07 and failed 403 versus expected 201. The strengthened administrator MFA guard exposed that the old Round 07 privileged fixture had no mfaConfirmedAt. The bypass fixture was corrected to represent its intended already-MFA-confirmed administrator; Round 07, Round 08, Round 09, browser, scan, then the complete Round 03-09 acceptance all passed.

@@ -53,6 +53,15 @@ export class UserSessionEntity {
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
 }
 
+@Entity('authentication_throttles')
+export class AuthenticationThrottleEntity {
+  @PrimaryColumn({ name: 'subject_digest', type: 'bytea' }) subjectDigest!: Buffer;
+  @Column({ name: 'failure_count', type: 'integer' }) failureCount!: number;
+  @Column({ name: 'window_started_at', type: 'timestamptz' }) windowStartedAt!: Date;
+  @Column({ name: 'blocked_until', type: 'timestamptz', nullable: true }) blockedUntil!: Date | null;
+  @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' }) updatedAt!: Date;
+}
+
 @Entity('projects')
 export class ProjectEntity {
   @PrimaryColumn('uuid') id!: string;
@@ -277,6 +286,7 @@ export class AuditEventEntity {
 export const ACCESS_ENTITIES = [
   UserEntity,
   UserSessionEntity,
+  AuthenticationThrottleEntity,
   ProjectEntity,
   MembershipEntity,
   ProjectTokenEntity,

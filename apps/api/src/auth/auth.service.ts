@@ -1,6 +1,7 @@
 import {
   ConflictException,
   ForbiddenException,
+  HttpException,
   Injectable,
   NotFoundException,
   UnauthorizedException,
@@ -10,6 +11,7 @@ import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { DataSource, Repository } from 'typeorm';
 import {
   AuditEventEntity,
+  AuthenticationThrottleEntity,
   MembershipEntity,
   UserEntity,
   UserSessionEntity,
@@ -89,42 +91,83 @@ export class AuthService {
     });
   }
 
-  async login(input: LoginDto) {
-    const user = await this.users.findOneBy({ email: normalizeEmail(input.email) });
-    if (!user) {
-      await hashPassword(input.password);
-      throw new UnauthorizedException('Invalid credentials');
+  async login(input: LoginDto, requestId: string) {
+    const environment = getEnvironment();
+    const email = normalizeEmail(input.email);
+    const subjectDigest = tokenDigest(`login:${email}`, environment.tokenPepper);
+    const lockKey = subjectDigest.toString('hex');
+
+    const result = await this.dataSource.transaction(async (manager) => {
+      await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [lockKey]);
+      const throttles = manager.getRepository(AuthenticationThrottleEntity);
+      const throttle = await throttles.findOneBy({ subjectDigest });
+      const now = new Date();
+      if (throttle?.blockedUntil && throttle.blockedUntil.getTime() > now.getTime()) {
+        return { kind: 'blocked' as const };
+      }
+
+      const user = await manager.findOneBy(UserEntity, { email });
+      const passwordValid = user
+        ? await verifyPassword(input.password, user.passwordHash)
+        : (await hashPassword(input.password), false);
+      let credentialsValid = Boolean(user && user.status === 'ACTIVE' && passwordValid);
+
+      if (credentialsValid && user!.mfaConfirmedAt) {
+        const step = input.otp ? verifyTotp(this.readMfaSecret(user!), input.otp) : null;
+        if (step === null) {
+          credentialsValid = false;
+        } else {
+          const update = await manager
+            .createQueryBuilder()
+            .update(UserEntity)
+            .set({ mfaLastStep: String(step) })
+            .where('id = :id', { id: user!.id })
+            .andWhere('(mfa_last_step IS NULL OR mfa_last_step < :step)', { step })
+            .execute();
+          credentialsValid = update.affected === 1;
+        }
+      }
+
+      if (!credentialsValid) {
+        const windowExpired = !throttle ||
+          now.getTime() - throttle.windowStartedAt.getTime() >= environment.loginFailureWindowSeconds * 1000;
+        const failureCount = windowExpired ? 1 : throttle!.failureCount + 1;
+        const newlyBlocked = failureCount >= environment.loginFailureLimit;
+        await throttles.save(throttles.create({
+          subjectDigest,
+          failureCount,
+          windowStartedAt: windowExpired ? now : throttle!.windowStartedAt,
+          blockedUntil: newlyBlocked ? new Date(now.getTime() + environment.loginBlockSeconds * 1000) : null,
+        }));
+        if (newlyBlocked && user) {
+          await manager.save(manager.create(AuditEventEntity, {
+            id: randomUUID(), projectId: null, actorUserId: user.id, requestId,
+            action: 'AUTH_LOGIN_THROTTLED', outcome: 'DENIED', resourceType: 'USER', resourceId: user.id,
+            metadata: { failure_limit: environment.loginFailureLimit },
+          }));
+        }
+        return { kind: newlyBlocked ? 'blocked' as const : 'invalid' as const };
+      }
+
+      await throttles.delete({ subjectDigest });
+      const token = issueOpaqueToken('usr');
+      const expiresAt = new Date(now.getTime() + environment.userSessionTtlMinutes * 60_000);
+      await manager.save(manager.create(UserSessionEntity, {
+        id: randomUUID(), userId: user!.id,
+        tokenDigest: tokenDigest(token, environment.tokenPepper), expiresAt,
+        revokedAt: null, reauthenticatedAt: null, lastSeenAt: now,
+      }));
+      return { kind: 'success' as const, token, expiresAt };
+    });
+
+    if (result.kind === 'blocked') {
+      throw new HttpException({ code: 'AUTHENTICATION_THROTTLED', message: 'Too many authentication attempts' }, 429);
     }
-    if (!(await verifyPassword(input.password, user.passwordHash)) || user.status !== 'ACTIVE') {
-      throw new UnauthorizedException('Invalid credentials');
+    if (result.kind === 'invalid') throw new UnauthorizedException('Invalid credentials');
+    if (result.kind === 'success') {
+      return { token: result.token, token_type: 'Bearer', expires_at: result.expiresAt.toISOString() };
     }
-    if (user.mfaConfirmedAt) {
-      const step = input.otp ? verifyTotp(this.readMfaSecret(user), input.otp) : null;
-      if (step === null) throw new UnauthorizedException('Invalid credentials');
-      const update = await this.users
-        .createQueryBuilder()
-        .update(UserEntity)
-        .set({ mfaLastStep: String(step) })
-        .where('id = :id', { id: user.id })
-        .andWhere('(mfa_last_step IS NULL OR mfa_last_step < :step)', { step })
-        .execute();
-      if (update.affected !== 1) throw new UnauthorizedException('Invalid credentials');
-    }
-    const token = issueOpaqueToken('usr');
-    const now = new Date();
-    const expiresAt = new Date(now.getTime() + getEnvironment().userSessionTtlMinutes * 60_000);
-    await this.sessions.save(
-      this.sessions.create({
-        id: randomUUID(),
-        userId: user.id,
-        tokenDigest: tokenDigest(token, getEnvironment().tokenPepper),
-        expiresAt,
-        revokedAt: null,
-        reauthenticatedAt: null,
-        lastSeenAt: now,
-      }),
-    );
-    return { token, token_type: 'Bearer', expires_at: expiresAt.toISOString() };
+    throw new UnauthorizedException('Invalid credentials');
   }
 
   async createUser(context: AuthContext, input: CreateUserDto, requestId: string) {

@@ -36,4 +36,10 @@ describe('environment validation', () => {
     expect(() => validateEnvironment(environment)).toThrow('Known local defaults require');
     expect(validateEnvironment({ ...environment, ALLOW_INSECURE_LOCAL_DEFAULTS: 'true' }).ALLOW_INSECURE_LOCAL_DEFAULTS).toBe('true');
   });
+
+  it('rejects unsafe authentication throttle bounds', () => {
+    expect(() => validateEnvironment({ ...baseEnvironment(), LOGIN_FAILURE_LIMIT: 2 })).toThrow('LOGIN_FAILURE_LIMIT');
+    expect(() => validateEnvironment({ ...baseEnvironment(), LOGIN_FAILURE_WINDOW_SECONDS: 10 })).toThrow('LOGIN_FAILURE_WINDOW_SECONDS');
+    expect(() => validateEnvironment({ ...baseEnvironment(), LOGIN_BLOCK_SECONDS: 10 })).toThrow('LOGIN_BLOCK_SECONDS');
+  });
 });

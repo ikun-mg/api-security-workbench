@@ -42,7 +42,7 @@ try {
     m.create(e.UserEntity, { id: ids.owner, email: `${run}-owner@example.invalid`, passwordHash: 'NO_LOGIN_TEST_FIXTURE', status: 'ACTIVE', systemRole: 'NONE' }),
     m.create(e.UserEntity, { id: ids.targetA, email: `${run}-a@example.invalid`, passwordHash: 'NO_LOGIN_TEST_FIXTURE', status: 'ACTIVE', systemRole: 'NONE' }),
     m.create(e.UserEntity, { id: ids.targetB, email: `${run}-b@example.invalid`, passwordHash: 'NO_LOGIN_TEST_FIXTURE', status: 'ACTIVE', systemRole: 'NONE' }),
-    m.create(e.UserEntity, { id: ids.admin, email: `${run}-admin@example.invalid`, passwordHash: 'NO_LOGIN_TEST_FIXTURE', status: 'ACTIVE', systemRole: 'SYSTEM_ADMIN' }),
+    m.create(e.UserEntity, { id: ids.admin, email: `${run}-admin@example.invalid`, passwordHash: 'NO_LOGIN_TEST_FIXTURE', status: 'ACTIVE', systemRole: 'SYSTEM_ADMIN', mfaConfirmedAt: new Date() }),
   ]);
   await m.save(e.UserSessionEntity, [session(ids.owner), session(ids.admin)]);
   await m.save(e.ProjectEntity, m.create(e.ProjectEntity, { id: ids.project, slug: run, name: run, status: 'ACTIVE', createdBy: ids.owner }));

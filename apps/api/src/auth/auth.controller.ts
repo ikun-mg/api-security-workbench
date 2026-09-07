@@ -18,8 +18,8 @@ export class AuthController {
   }
 
   @Post('login')
-  login(@Body() input: LoginDto) {
-    return this.authService.login(input);
+  login(@Body() input: LoginDto, @Req() request: Request) {
+    return this.authService.login(input, request.requestId);
   }
 
   @Get('me')

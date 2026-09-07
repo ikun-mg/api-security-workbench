@@ -17,6 +17,7 @@
     "@vitejs/plugin-vue": "6.0.8",
     "@vue/test-utils": "2.4.6",
     "jsdom": "27.2.0",
+    "playwright-core": "1.55.0",
     "typescript": "5.9.3",
     "vite": "7.3.6",
     "vitest": "4.0.15",

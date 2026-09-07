@@ -53,6 +53,8 @@ Invoke-Step 'round05-automation' { & (Join-Path $PSScriptRoot 'verify-round05-au
 Invoke-Step 'round06-observability' { & (Join-Path $PSScriptRoot 'verify-round06-observability.ps1') }
 Invoke-Step 'round07-security' { & (Join-Path $PSScriptRoot 'verify-round07-security.ps1') }
 Invoke-Step 'round08-recovery' { & (Join-Path $PSScriptRoot 'verify-round08-recovery.ps1') }
+Invoke-Step 'round09-authentication' { & (Join-Path $PSScriptRoot 'verify-round09-authentication.ps1') }
+Invoke-Step 'round09-real-browser' { & (Join-Path $PSScriptRoot 'verify-round09-browser.ps1') }
 Invoke-Step 'secret-scan' { & (Join-Path $PSScriptRoot 'secret-scan.ps1') }
 
 Write-Output '{"local_acceptance":"passed","real_upstream":false,"physical_nodes":false,"human_wf09":false}'

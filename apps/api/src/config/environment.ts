@@ -16,6 +16,9 @@ export interface Environment {
   bootstrapToken?: string;
   userSessionTtlMinutes: number;
   reauthWindowSeconds: number;
+  loginFailureLimit: number;
+  loginFailureWindowSeconds: number;
+  loginBlockSeconds: number;
   upstreamMode: 'disabled' | 'harness';
   harnessBaseUrl?: string;
   allowInsecureLocalDefaults: boolean;
@@ -43,6 +46,9 @@ export function validateEnvironment(
   const bootstrapEnabled = String(env.BOOTSTRAP_ENABLED ?? 'false') === 'true';
   const sessionTtl = Number(env.USER_SESSION_TTL_MINUTES ?? 480);
   const reauthWindow = Number(env.REAUTH_WINDOW_SECONDS ?? 300);
+  const loginFailureLimit = Number(env.LOGIN_FAILURE_LIMIT ?? 5);
+  const loginFailureWindowSeconds = Number(env.LOGIN_FAILURE_WINDOW_SECONDS ?? 300);
+  const loginBlockSeconds = Number(env.LOGIN_BLOCK_SECONDS ?? 300);
   const upstreamMode = String(env.UPSTREAM_MODE ?? 'disabled');
   const allowInsecureLocalDefaults = String(env.ALLOW_INSECURE_LOCAL_DEFAULTS ?? 'false') === 'true';
 
@@ -60,6 +66,15 @@ export function validateEnvironment(
   }
   if (!Number.isInteger(reauthWindow) || reauthWindow < 60 || reauthWindow > 900) {
     throw new Error('REAUTH_WINDOW_SECONDS must be between 60 and 900');
+  }
+  if (!Number.isInteger(loginFailureLimit) || loginFailureLimit < 3 || loginFailureLimit > 20) {
+    throw new Error('LOGIN_FAILURE_LIMIT must be between 3 and 20');
+  }
+  if (!Number.isInteger(loginFailureWindowSeconds) || loginFailureWindowSeconds < 30 || loginFailureWindowSeconds > 3600) {
+    throw new Error('LOGIN_FAILURE_WINDOW_SECONDS must be between 30 and 3600');
+  }
+  if (!Number.isInteger(loginBlockSeconds) || loginBlockSeconds < 30 || loginBlockSeconds > 3600) {
+    throw new Error('LOGIN_BLOCK_SECONDS must be between 30 and 3600');
   }
   if (!['disabled', 'harness'].includes(upstreamMode)) {
     throw new Error('UPSTREAM_MODE must be disabled or harness');
@@ -99,6 +114,9 @@ export function validateEnvironment(
     BOOTSTRAP_ENABLED: String(bootstrapEnabled),
     USER_SESSION_TTL_MINUTES: String(sessionTtl),
     REAUTH_WINDOW_SECONDS: String(reauthWindow),
+    LOGIN_FAILURE_LIMIT: String(loginFailureLimit),
+    LOGIN_FAILURE_WINDOW_SECONDS: String(loginFailureWindowSeconds),
+    LOGIN_BLOCK_SECONDS: String(loginBlockSeconds),
     UPSTREAM_MODE: upstreamMode,
     ALLOW_INSECURE_LOCAL_DEFAULTS: String(allowInsecureLocalDefaults),
   };
@@ -124,6 +142,9 @@ export function getEnvironment(): Environment {
     bootstrapToken: process.env.BOOTSTRAP_TOKEN,
     userSessionTtlMinutes: Number(process.env.USER_SESSION_TTL_MINUTES ?? 480),
     reauthWindowSeconds: Number(process.env.REAUTH_WINDOW_SECONDS ?? 300),
+    loginFailureLimit: Number(process.env.LOGIN_FAILURE_LIMIT ?? 5),
+    loginFailureWindowSeconds: Number(process.env.LOGIN_FAILURE_WINDOW_SECONDS ?? 300),
+    loginBlockSeconds: Number(process.env.LOGIN_BLOCK_SECONDS ?? 300),
     upstreamMode: (process.env.UPSTREAM_MODE ?? 'disabled') as 'disabled' | 'harness',
     harnessBaseUrl: process.env.HARNESS_BASE_URL,
     allowInsecureLocalDefaults: process.env.ALLOW_INSECURE_LOCAL_DEFAULTS === 'true',

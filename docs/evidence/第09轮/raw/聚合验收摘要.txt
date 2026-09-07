@@ -1,0 +1,15 @@
+2026-09-07 scripts/acceptance-local.ps1
+repository-verification: PASS (typecheck, API 31, Harness 4, Web 6, build)
+compose-configuration/build-api/build-harness/build-web/migrations/readiness: PASS
+round03-access: PASS (21 reported checks)
+round04-gateway: PASS (13 reported groups)
+round04-quota: PASS (concurrency 1 accepted/19 rejected; rate 1 accepted/19 rejected; separate project allowed)
+round05-automation: PASS
+round06-observability: PASS
+round07-security: PASS
+round08-recovery: PASS (backup sha256 8330c532c102b009e3c3e929d39aaa3c85d017aafc2b358769173e41de8ce60d)
+round09-authentication: PASS
+round09-real-browser: PASS
+secret-scan: PASS
+final: {"local_acceptance":"passed","real_upstream":false,"physical_nodes":false,"human_wf09":false}
+post-acceptance audit: 1412/1412 hashed; 138/138 chain scopes valid

@@ -16,6 +16,8 @@ const email = ref('');
 const password = ref('');
 const otp = ref('');
 const token = ref('');
+const mfaEnrollment = ref<{ secret: string; otpauth_uri: string } | null>(null);
+const enrollmentCode = ref('');
 const projects = ref<Project[]>([]);
 const selectedProjectId = ref('');
 const overview = ref<Overview | null>(null);
@@ -62,10 +64,29 @@ async function login(): Promise<void> {
     token.value = result.token;
     password.value = '';
     otp.value = '';
+    const identity = await request<{ system_role: string; mfa_enabled: boolean }>('/auth/me');
+    if (identity.system_role === 'SYSTEM_ADMIN' && !identity.mfa_enabled) {
+      mfaEnrollment.value = await request<{ secret: string; otpauth_uri: string }>('/auth/mfa/enroll', { method: 'POST' });
+      return;
+    }
     projects.value = await request<Project[]>('/projects');
     selectedProjectId.value = projects.value[0]?.id ?? '';
     if (selectedProjectId.value) await loadWorkspace();
   } catch (caught) { error.value = caught instanceof Error ? caught.message : '登录失败'; }
+  finally { loading.value = false; }
+}
+
+async function confirmEnrollment(): Promise<void> {
+  loading.value = true;
+  error.value = '';
+  try {
+    await request('/auth/mfa/confirm', { method: 'POST', body: JSON.stringify({ code: enrollmentCode.value }) });
+    mfaEnrollment.value = null;
+    enrollmentCode.value = '';
+    projects.value = await request<Project[]>('/projects');
+    selectedProjectId.value = projects.value[0]?.id ?? '';
+    if (selectedProjectId.value) await loadWorkspace();
+  } catch (caught) { error.value = caught instanceof Error ? caught.message : 'MFA 确认失败'; }
   finally { loading.value = false; }
 }
 
@@ -122,6 +143,7 @@ async function signOut(): Promise<void> {
   catch (caught) { error.value = caught instanceof Error ? `${caught.message}；本地会话已清除` : '服务端退出失败；本地会话已清除'; }
   finally {
     token.value = '';
+    mfaEnrollment.value = null;
     projects.value = [];
     overview.value = null;
     selectedCall.value = null;
@@ -145,6 +167,15 @@ onMounted(checkApi);
         <label>密码<input v-model="password" type="password" autocomplete="current-password" required></label>
         <label>动态验证码（如已启用）<input v-model="otp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6"></label>
         <button type="submit" :disabled="loading">{{ loading ? '验证中…' : '登录' }}</button>
+      </form>
+    </section>
+
+    <section v-else-if="mfaEnrollment" class="login panel">
+      <div><h2>管理员安全初始化</h2><p>系统管理员必须先启用 MFA。请将密钥导入验证器，确认成功后密钥将不再显示。</p></div>
+      <form @submit.prevent="confirmEnrollment">
+        <label>一次性密钥<input :value="mfaEnrollment.secret" readonly autocomplete="off"></label>
+        <label>动态验证码<input v-model="enrollmentCode" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label>
+        <button type="submit" :disabled="loading">{{ loading ? '确认中…' : '确认并继续' }}</button>
       </form>
     </section>
 

@@ -9,6 +9,7 @@ import { AutomationFoundation1760300000000 } from './migrations/1760300000000-au
 import { AutomationDeadline1760301000000 } from './migrations/1760301000000-automation-deadline.js';
 import { ObservabilityFoundation1760400000000 } from './migrations/1760400000000-observability-foundation.js';
 import { AuditIntegrity1760500000000 } from './migrations/1760500000000-audit-integrity.js';
+import { AuthenticationProtection1760600000000 } from './migrations/1760600000000-authentication-protection.js';
 import { ACCESS_ENTITIES } from '../access/access.entities.js';
 
 const databaseUrl =
@@ -33,6 +34,7 @@ const dataSource = new DataSource({
     AutomationDeadline1760301000000,
     ObservabilityFoundation1760400000000,
     AuditIntegrity1760500000000,
+    AuthenticationProtection1760600000000,
   ],
 });
 
