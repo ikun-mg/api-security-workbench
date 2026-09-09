@@ -2,7 +2,7 @@
 
 本仓库用于网络安全实训与 Web 工程化课程的综合项目。项目目标是在多台物理机器上部署一个完整 Web 系统，通过统一调用网关隔离真实上游密钥，对项目身份、权限、调用策略和异常状态进行管控，并以自动化处置、全链路追踪、安全验证和独立复现证明系统行为。
 
-第 09 轮认证防护与浏览器安全已完成本地实现和专项验证，聚合验收状态以 EVD-09-001 为准，等待人工架构/阶段审查。本地闭环不等于独立复现、外部物理节点验证或 WF-09 验收通过。
+第 10 轮受控人工处置已完成本地专项实现与验证，聚合验收状态以 EVD-10-001 为准，等待人工架构/阶段审查。本地闭环不等于真实业务处置、独立复现、外部物理节点验证或 WF-09 验收通过。
 
 ## 当前范围
 
@@ -59,10 +59,12 @@
 - [第 07 轮真实性复核与安全修正计划](docs/plans/第07轮-真实性复核与安全修正计划.md)
 - [第 08 轮审计完整性与恢复交付计划](docs/plans/第08轮-审计完整性与恢复交付计划.md)
 - [第 09 轮认证防护与浏览器安全计划](docs/plans/第09轮-认证防护与浏览器安全计划.md)
+- [第 10 轮人工处置闭环计划](docs/plans/第10轮-人工处置闭环计划.md)
 - [第 06 轮迭代日志](docs/logs/第06轮-迭代日志.md)
 - [第 07 轮迭代日志](docs/logs/第07轮-迭代日志.md)
 - [第 08 轮迭代日志](docs/logs/第08轮-迭代日志.md)
 - [第 09 轮迭代日志](docs/logs/第09轮-迭代日志.md)
+- [第 10 轮迭代日志](docs/logs/第10轮-迭代日志.md)
 
 ## 仓库规则
 
@@ -75,7 +77,7 @@
 
 ## 本地运行
 
-环境要求：Node.js 24、npm 11、Docker Desktop 与 Docker Compose。首次运行：
+环境要求：Node.js 24、npm 11.19.1 或更高版本、Docker Desktop 与 Docker Compose。仓库用 `packageManager` 和容器构建层固定 npm 11.19.1，以保证安全覆盖解析一致。首次运行：
 
 ```powershell
 npm ci
@@ -108,7 +110,7 @@ Windows 中文路径下不要使用并行 Compose 构建；本机 Docker Desktop
 
 一键本地代码校验使用 `pwsh -NoProfile -File scripts/verify.ps1`，常见秘密模式检查使用 `pwsh -NoProfile -File scripts/secret-scan.ps1`。真实上游仍保持关闭。
 
-第 08 轮聚合本地验收使用 `pwsh -NoProfile -File scripts/acceptance-local.ps1`。该入口从代码校验、顺序构建、迁移和有界就绪检查开始，执行第 03～08 轮系统回归、审计链与隔离恢复及秘密扫描；最终边界必须明确真实上游、物理节点和人工 WF-09 均为 false。
+第 10 轮聚合本地验收使用 `pwsh -NoProfile -File scripts/acceptance-local.ps1`。该入口从代码校验、顺序构建、迁移和有界就绪检查开始，执行第 03～10 轮系统回归、审计链与隔离恢复、两个真实 Edge 流程及秘密扫描；最终边界必须明确真实上游、物理节点和人工 WF-09 均为 false。
 
 第 03 轮访问控制回归使用 `scripts/verify-round03-access.ps1`。运行前只通过进程环境变量 `ROUND03_ADMIN_SESSION` 注入一个已完成近期复验的本地管理员会话；脚本不保存或输出该令牌，并会创建唯一的测试用户和已停用测试项目。
 
@@ -123,6 +125,8 @@ Windows 中文路径下不要使用并行 Compose 构建；本机 Docker Desktop
 第 07 轮安全真实性回归使用 `scripts/verify-round07-security.ps1`，在双 API 和共享 PostgreSQL 上验证撤销/准入线性化、撤销后零上游发送、负责人并发转移单胜者和跨实例退出。第 05/06 轮脚本同时作为能力恢复和字段级权限的受影响回归。
 
 第 08 轮恢复回归使用 `scripts/verify-round08-recovery.ps1`，在仓库外临时目录创建带 SHA-256 的逻辑备份，拒绝单字节改写副本，并恢复到断网的一次性 PostgreSQL 集群；脚本不会 restore、清空或覆盖权威主库。备份可能含敏感摘要和密文，不得进入仓库或证据。
+
+第 10 轮人工处置回归使用 `scripts/verify-round10-manual.ps1`，在双 API 与共享 PostgreSQL 上验证角色和近期复验、三种决定、并发冲突、安全重放、追加责任记录及审计链。`scripts/verify-round10-browser.ps1` 使用一次性 MFA 项目负责人夹具和真实 Edge 验证登录、不同时间步 TOTP 复验、提交与权威状态刷新；两者均只停用自己的夹具，不处理真实任务。
 
 ## 完成状态说明
 

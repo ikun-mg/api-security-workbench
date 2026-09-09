@@ -3,7 +3,8 @@ import { computed, onMounted, ref } from 'vue';
 
 type Project = { id: string; name: string; slug: string; status: string };
 type Call = { id: string; request_id: string; state: string; model: string; error_code: string | null; created_at: string };
-type Task = { id: string; type: string; status: string; attempt_count: number; last_error_code: string | null };
+type Task = { id: string; type: string; status: string; attempt_count: number; last_error_code: string | null; manual_disposition?: { decision: string; evidence_reference: string | null } | null };
+type Identity = { system_role: string; mfa_enabled: boolean; memberships?: Array<{ project_id: string; role: string }> };
 type NodeRow = { instance_id: string; role: string; freshness: string; last_seen_at: string };
 type Overview = {
   counts: { calls: number; execution_unknown: number; denied_events: number; automation_tasks: number; manual_required: number };
@@ -18,6 +19,7 @@ const otp = ref('');
 const token = ref('');
 const mfaEnrollment = ref<{ secret: string; otpauth_uri: string } | null>(null);
 const enrollmentCode = ref('');
+const identity = ref<Identity | null>(null);
 const projects = ref<Project[]>([]);
 const selectedProjectId = ref('');
 const overview = ref<Overview | null>(null);
@@ -29,12 +31,20 @@ const selectedCall = ref<Record<string, unknown> | null>(null);
 const loading = ref(false);
 const error = ref('');
 const apiState = ref<'checking' | 'online' | 'offline'>('checking');
+const dispositionTaskId = ref('');
+const dispositionDecision = ref<'CONFIRM_EXECUTED' | 'CONFIRM_NOT_EXECUTED' | 'CANCEL'>('CANCEL');
+const dispositionReason = ref('');
+const dispositionEvidence = ref('');
+const dispositionPassword = ref('');
+const dispositionOtp = ref('');
 
 class ApiError extends Error {
   constructor(readonly status: number, message: string) { super(message); }
 }
 
 const selectedProject = computed(() => projects.value.find(project => project.id === selectedProjectId.value));
+const canManageTasks = computed(() => identity.value?.system_role === 'SYSTEM_ADMIN' ||
+  identity.value?.memberships?.some(item => item.project_id === selectedProjectId.value && item.role === 'PROJECT_OWNER'));
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
@@ -64,8 +74,8 @@ async function login(): Promise<void> {
     token.value = result.token;
     password.value = '';
     otp.value = '';
-    const identity = await request<{ system_role: string; mfa_enabled: boolean }>('/auth/me');
-    if (identity.system_role === 'SYSTEM_ADMIN' && !identity.mfa_enabled) {
+    identity.value = await request<Identity>('/auth/me');
+    if (identity.value.system_role === 'SYSTEM_ADMIN' && !identity.value.mfa_enabled) {
       mfaEnrollment.value = await request<{ secret: string; otpauth_uri: string }>('/auth/mfa/enroll', { method: 'POST' });
       return;
     }
@@ -74,6 +84,28 @@ async function login(): Promise<void> {
     if (selectedProjectId.value) await loadWorkspace();
   } catch (caught) { error.value = caught instanceof Error ? caught.message : '登录失败'; }
   finally { loading.value = false; }
+}
+
+function beginDisposition(taskId: string): void {
+  dispositionTaskId.value = taskId;
+  dispositionDecision.value = 'CANCEL';
+  dispositionReason.value = '';
+  dispositionEvidence.value = '';
+}
+
+async function submitDisposition(): Promise<void> {
+  loading.value = true;
+  error.value = '';
+  try {
+    await request('/auth/reauth', { method: 'POST', body: JSON.stringify({ password: dispositionPassword.value, otp: dispositionOtp.value }) });
+    await request(`/projects/${selectedProjectId.value}/automation-tasks/${dispositionTaskId.value}/disposition`, {
+      method: 'POST', body: JSON.stringify({ decision: dispositionDecision.value, reason: dispositionReason.value,
+        ...(dispositionEvidence.value ? { evidence_reference: dispositionEvidence.value } : {}) }),
+    });
+    dispositionTaskId.value = '';
+    await loadWorkspace();
+  } catch (caught) { error.value = caught instanceof Error ? caught.message : '人工处置失败'; }
+  finally { dispositionPassword.value = ''; dispositionOtp.value = ''; loading.value = false; }
 }
 
 async function confirmEnrollment(): Promise<void> {
@@ -143,6 +175,7 @@ async function signOut(): Promise<void> {
   catch (caught) { error.value = caught instanceof Error ? `${caught.message}；本地会话已清除` : '服务端退出失败；本地会话已清除'; }
   finally {
     token.value = '';
+    identity.value = null;
     mfaEnrollment.value = null;
     projects.value = [];
     overview.value = null;
@@ -220,7 +253,16 @@ onMounted(checkApi);
         </section>
 
         <section class="grid lower">
-          <article class="panel table-panel"><div class="section-title"><div><p class="eyebrow">AUTOMATION</p><h2>自动任务</h2></div></div><div class="table-scroll"><table><thead><tr><th>类型</th><th>状态</th><th>尝试</th><th>错误</th></tr></thead><tbody><tr v-for="task in tasks" :key="task.id"><td>{{ task.type }}</td><td><span class="badge">{{ task.status }}</span></td><td>{{ task.attempt_count }}</td><td>{{ task.last_error_code ?? '—' }}</td></tr><tr v-if="!tasks.length"><td colspan="4" class="empty">{{ tasksAvailable ? '暂无自动任务' : '当前角色无权查看任务安全视图' }}</td></tr></tbody></table></div></article>
+          <article class="panel table-panel"><div class="section-title"><div><p class="eyebrow">AUTOMATION</p><h2>自动任务</h2></div></div><div class="table-scroll"><table><thead><tr><th>类型</th><th>状态</th><th>尝试</th><th>结果</th><th>处置</th></tr></thead><tbody><tr v-for="task in tasks" :key="task.id"><td>{{ task.type }}</td><td><span class="badge">{{ task.status }}</span></td><td>{{ task.attempt_count }}</td><td>{{ task.manual_disposition?.decision ?? task.last_error_code ?? '—' }}</td><td><button v-if="canManageTasks && task.status === 'MANUAL_REQUIRED'" type="button" @click="beginDisposition(task.id)">人工处置</button><span v-else>—</span></td></tr><tr v-if="!tasks.length"><td colspan="5" class="empty">{{ tasksAvailable ? '暂无自动任务' : '当前角色无权查看任务安全视图' }}</td></tr></tbody></table></div>
+            <form v-if="dispositionTaskId" class="manual-form" @submit.prevent="submitDisposition">
+              <label>处置决定<select v-model="dispositionDecision"><option value="CANCEL">取消自动任务</option><option value="CONFIRM_EXECUTED">确认已执行</option><option value="CONFIRM_NOT_EXECUTED">确认未执行</option></select></label>
+              <label>处置理由<textarea v-model="dispositionReason" minlength="20" maxlength="500" required></textarea></label>
+              <label>证据引用（确认执行结论时必填）<input v-model="dispositionEvidence" pattern="[A-Za-z0-9][A-Za-z0-9._:/-]{0,159}"></label>
+              <label>当前密码<input v-model="dispositionPassword" type="password" autocomplete="current-password" required></label>
+              <label>动态验证码<input v-model="dispositionOtp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label>
+              <button type="submit" :disabled="loading">复验并提交</button>
+            </form>
+          </article>
           <article class="panel nodes"><div class="section-title"><div><p class="eyebrow">NODE HEARTBEATS</p><h2>运行节点</h2></div></div><ul><li v-for="node in nodes" :key="node.instance_id"><div><strong>{{ node.instance_id }}</strong><span>{{ node.role }}</span></div><span :class="['badge', node.freshness.toLowerCase()]">{{ node.freshness }}</span></li><li v-if="!nodes.length" class="empty">暂无节点心跳</li></ul></article>
         </section>
       </template>

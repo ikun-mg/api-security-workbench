@@ -7,6 +7,8 @@ const requestId = '22222222-2222-4222-8222-222222222222';
 let taskAllowed = true;
 let taskFailure = 0;
 let adminNeedsMfa = false;
+let confirmedAdmin = false;
+let manualTask = false;
 
 function response(body: unknown) {
   return { ok: true, status: 200, json: async () => body, headers: new Headers(), blob: async () => new Blob() };
@@ -17,20 +19,24 @@ describe('App evidence workbench', () => {
     taskAllowed = true;
     taskFailure = 0;
     adminNeedsMfa = false;
+    confirmedAdmin = false;
+    manualTask = false;
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
       if (url.endsWith('/health/live')) return response({ status: 'ok' });
       if (url.endsWith('/auth/login')) return response({ token: 'usr_test' });
-      if (url.endsWith('/auth/me')) return response({ system_role: adminNeedsMfa ? 'SYSTEM_ADMIN' : 'NONE', mfa_enabled: !adminNeedsMfa });
+      if (url.endsWith('/auth/me')) return response({ system_role: adminNeedsMfa || confirmedAdmin ? 'SYSTEM_ADMIN' : 'NONE', mfa_enabled: !adminNeedsMfa });
       if (url.endsWith('/auth/mfa/enroll')) return response({ secret: 'TESTTOTPSECRET', otpauth_uri: 'otpauth://totp/test' });
       if (url.endsWith('/auth/mfa/confirm')) { adminNeedsMfa = false; return response({ mfa_enabled: true }); }
       if (url.endsWith('/auth/logout')) return response({ revoked: true });
+      if (url.endsWith('/auth/reauth')) return response({ reauthenticated_until: '2026-09-09T12:00:00.000Z' });
+      if (url.endsWith('/disposition')) { manualTask = false; return response({ decision: 'CANCEL', replay: false }); }
       if (url.endsWith('/projects')) return response([{ id: projectId, name: '安全验证项目', slug: 'secure', status: 'ACTIVE' }]);
       if (url.includes('/observability/overview')) return response({ counts: { calls: 1, execution_unknown: 1, denied_events: 2, automation_tasks: 1, manual_required: 0 }, channel: { status: 'ACTIVE', consecutive_failures: 0, probe_attempts: 0 }, updated_at: '2026-09-06T00:00:00.000Z', data_scope: { authority: 'REAL_POSTGRESQL', upstream: 'SIMULATED_HARNESS', missing: [] } });
       if (url.includes('/automation-tasks')) return taskFailure
         ? { ...response({}), ok: false, status: taskFailure }
         : taskAllowed
-        ? response({ items: [{ id: 'task-1', type: 'RECONCILE_UNKNOWN', status: 'SUCCEEDED', attempt_count: 1, last_error_code: null }] })
+        ? response({ items: [{ id: 'task-1', type: 'RECONCILE_UNKNOWN', status: manualTask ? 'MANUAL_REQUIRED' : 'SUCCEEDED', attempt_count: 1, last_error_code: manualTask ? 'EVIDENCE_REQUIRED' : null }] })
         : { ...response({}), ok: false, status: 404 };
       if (url.endsWith('/nodes')) return response({ items: [{ instance_id: 'api-a', role: 'api', freshness: 'CURRENT', last_seen_at: '2026-09-06T00:00:00.000Z' }] });
       if (url.includes(`/calls/${requestId}`)) return response({ call: { request_id: requestId }, transitions: [{ metadata: { instance_id: '<img src=x onerror=alert(1)>' } }] });
@@ -127,5 +133,29 @@ describe('App evidence workbench', () => {
     await wrapper.get('form').trigger('submit');
     await flushPromises();
     expect(wrapper.text()).toContain('安全验证项目');
+  });
+
+  it('requires reauthentication before submitting a manual disposition', async () => {
+    confirmedAdmin = true;
+    manualTask = true;
+    const wrapper = mount(App);
+    await flushPromises();
+    await wrapper.get('input[type=email]').setValue('admin@example.test');
+    await wrapper.get('input[type=password]').setValue('correct horse battery staple');
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+    await wrapper.get('table button').trigger('click');
+    await wrapper.get('textarea').setValue('The evidence is insufficient, so automation must remain stopped.');
+    const passwordInputs = wrapper.findAll('input[type=password]');
+    await passwordInputs.at(-1)!.setValue('correct horse battery staple');
+    await wrapper.get('.manual-form input[inputmode=numeric]').setValue('123456');
+    await wrapper.get('.manual-form').trigger('submit');
+    await flushPromises();
+
+    const reauth = vi.mocked(fetch).mock.calls.find(([input]) => String(input).endsWith('/auth/reauth'));
+    const disposition = vi.mocked(fetch).mock.calls.find(([input]) => String(input).endsWith('/disposition'));
+    expect(reauth?.[1]).toMatchObject({ method: 'POST' });
+    expect(disposition?.[1]).toMatchObject({ method: 'POST' });
+    expect(wrapper.find('.manual-form').exists()).toBe(false);
   });
 });

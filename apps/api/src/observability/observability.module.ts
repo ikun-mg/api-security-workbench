@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import {
   AuditEventEntity, AutomationAttemptEntity, AutomationTaskEntity, CallTransitionEntity,
   ChannelStateEntity, GatewayRequestEntity, MembershipEntity, NodeHeartbeatEntity, ProjectEntity,
+  ManualDispositionEntity,
 } from '../access/access.entities.js';
 import { AuthModule } from '../auth/auth.module.js';
 import { NodeHeartbeatService } from './node-heartbeat.service.js';
@@ -13,7 +14,7 @@ import { ObservabilityService } from './observability.service.js';
   imports: [AuthModule, TypeOrmModule.forFeature([
     ProjectEntity, MembershipEntity, GatewayRequestEntity, CallTransitionEntity,
     AutomationTaskEntity, AutomationAttemptEntity, ChannelStateEntity,
-    AuditEventEntity, NodeHeartbeatEntity,
+    AuditEventEntity, NodeHeartbeatEntity, ManualDispositionEntity,
   ])],
   controllers: [ObservabilityController],
   providers: [ObservabilityService, NodeHeartbeatService],

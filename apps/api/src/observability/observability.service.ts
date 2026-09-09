@@ -5,6 +5,7 @@ import { In, Repository } from 'typeorm';
 import {
   AuditEventEntity, AutomationAttemptEntity, AutomationTaskEntity, CallTransitionEntity,
   ChannelStateEntity, GatewayRequestEntity, MembershipEntity, NodeHeartbeatEntity, ProjectEntity,
+  ManualDispositionEntity,
   type ProjectRole,
 } from '../access/access.entities.js';
 import type { AuthContext } from '../auth/auth.context.js';
@@ -21,6 +22,7 @@ export class ObservabilityService {
     @InjectRepository(ChannelStateEntity) private readonly channels: Repository<ChannelStateEntity>,
     @InjectRepository(AuditEventEntity) private readonly audit: Repository<AuditEventEntity>,
     @InjectRepository(NodeHeartbeatEntity) private readonly heartbeats: Repository<NodeHeartbeatEntity>,
+    @InjectRepository(ManualDispositionEntity) private readonly dispositions: Repository<ManualDispositionEntity>,
   ) {}
 
   async overview(context: AuthContext, projectId: string, requestId: string) {
@@ -55,6 +57,7 @@ export class ObservabilityService {
       ? await this.automationTasks.find({ where: { projectId, gatewayRequestId: request.id }, order: { createdAt: 'ASC' } })
       : [];
     const attempts = tasks.length ? await this.attempts.find({ where: { taskId: In(tasks.map(task => task.id)) }, order: { startedAt: 'ASC' } }) : [];
+    const dispositions = tasks.length ? await this.dispositions.find({ where: { taskId: In(tasks.map(task => task.id)) } }) : [];
     const [transitions, audits] = await Promise.all([
       this.transitions.find({ where: { projectId, gatewayRequestId: request.id }, order: { createdAt: 'ASC' } }),
       this.audit.find({ where: { projectId, requestId }, order: { createdAt: 'ASC' } }),
@@ -62,7 +65,7 @@ export class ObservabilityService {
     return {
       call: publicCall(request),
       transitions: transitions.map(row => ({ id: row.id, from_state: row.fromState, to_state: row.toState, operation_id: row.operationId, metadata: safeTransitionMetadata(row.metadata), created_at: row.createdAt })),
-      tasks: tasks.map(task => publicTask(task, attempts.filter(attempt => attempt.taskId === task.id))),
+      tasks: tasks.map(task => publicTask(task, attempts.filter(attempt => attempt.taskId === task.id), dispositions.find(item => item.taskId === task.id))),
       audit_events: audits.map(publicAudit),
       restricted_sections: canReadTasks ? [] : ['automation_tasks'],
       evidence_scope: { call_and_task: 'REAL_POSTGRESQL', upstream: request.upstreamResponseId?.startsWith('hresp_') ? 'SIMULATED_HARNESS' : 'MISSING' },
@@ -74,7 +77,8 @@ export class ObservabilityService {
     await this.authorize(context, projectId, requestId, true);
     const tasks = await this.automationTasks.find({ where: { projectId }, order: { createdAt: 'DESC' }, take: limit });
     const attempts = tasks.length ? await this.attempts.find({ where: { taskId: In(tasks.map(task => task.id)) }, order: { startedAt: 'ASC' } }) : [];
-    return { items: tasks.map(task => publicTask(task, attempts.filter(attempt => attempt.taskId === task.id))), limit, updated_at: new Date().toISOString(), source: 'REAL_POSTGRESQL' };
+    const dispositions = tasks.length ? await this.dispositions.find({ where: { taskId: In(tasks.map(task => task.id)) } }) : [];
+    return { items: tasks.map(task => publicTask(task, attempts.filter(attempt => attempt.taskId === task.id), dispositions.find(item => item.taskId === task.id))), limit, updated_at: new Date().toISOString(), source: 'REAL_POSTGRESQL' };
   }
 
   async nodes(context: AuthContext, projectId: string, requestId: string) {
@@ -90,10 +94,11 @@ export class ObservabilityService {
       this.automationTasks.find({ where: { projectId }, order: { createdAt: 'DESC' }, take: 100 }),
       this.audit.find({ where: { projectId }, order: { createdAt: 'DESC' }, take: 100 }), this.nodeRows(),
     ]);
+    const dispositions = tasks.length ? await this.dispositions.find({ where: { taskId: In(tasks.map(task => task.id)) } }) : [];
     const generatedAt = new Date().toISOString();
     let body: string; let extension: 'json' | 'csv'; let contentType: string;
     if (format === 'json') {
-      body = JSON.stringify({ schema_version: 1, generated_at: generatedAt, source: 'REAL_POSTGRESQL', upstream_source: 'SIMULATED_HARNESS', project: { id: project.id, name: project.name, status: project.status }, calls: calls.map(publicCall), tasks: tasks.map(task => publicTask(task, [])), audit_events: audits.map(publicAudit), nodes }, null, 2);
+      body = JSON.stringify({ schema_version: 1, generated_at: generatedAt, source: 'REAL_POSTGRESQL', upstream_source: 'SIMULATED_HARNESS', project: { id: project.id, name: project.name, status: project.status }, calls: calls.map(publicCall), tasks: tasks.map(task => publicTask(task, [], dispositions.find(item => item.taskId === task.id))), audit_events: audits.map(publicAudit), nodes }, null, 2);
       extension = 'json'; contentType = 'application/json; charset=utf-8';
     } else {
       const rows = [
@@ -142,13 +147,18 @@ function publicCall(row: GatewayRequestEntity) {
   return { id: row.id, request_id: row.requestId, state: row.state, model: row.model, policy_version: row.policyVersion,
     upstream_response_id: row.upstreamResponseId, error_code: row.errorCode, created_at: row.createdAt, updated_at: row.updatedAt };
 }
-function publicTask(row: AutomationTaskEntity, attempts: AutomationAttemptEntity[]) {
+function publicTask(row: AutomationTaskEntity, attempts: AutomationAttemptEntity[], disposition?: ManualDispositionEntity) {
   return { id: row.id, gateway_request_id: row.gatewayRequestId, type: row.type, status: row.status, rule_id: row.ruleId,
     attempt_count: row.attemptCount, max_attempts: row.maxAttempts, available_at: row.availableAt, expires_at: row.expiresAt,
     lease_owner: row.leaseOwner, lease_expires_at: row.leaseExpiresAt, last_error_code: row.lastErrorCode,
     created_at: row.createdAt, updated_at: row.updatedAt,
     attempts: attempts.map(attempt => ({ id: attempt.id, attempt_number: attempt.attemptNumber, worker_id: attempt.workerId,
       outcome: attempt.outcome, error_code: attempt.errorCode, started_at: attempt.startedAt, finished_at: attempt.finishedAt })),
+    manual_disposition: disposition ? { id: disposition.id, actor_user_id: disposition.actorUserId,
+      decision: disposition.decision, reason: disposition.reason, evidence_reference: disposition.evidenceReference,
+      previous_task_status: disposition.previousTaskStatus, resulting_task_status: disposition.resultingTaskStatus,
+      previous_call_state: disposition.previousCallState, resulting_call_state: disposition.resultingCallState,
+      created_at: disposition.createdAt } : null,
   };
 }
 function publicAudit(row: AuditEventEntity) {
@@ -157,7 +167,7 @@ function publicAudit(row: AuditEventEntity) {
     previous_hash: row.previousHash?.toString('hex') ?? null, event_hash: row.eventHash.toString('hex'), created_at: row.createdAt };
 }
 export function safeTransitionMetadata(metadata: Record<string, unknown>): Record<string, unknown> {
-  const allowed = ['policy_version', 'instance_id', 'error_code', 'task_id', 'worker_id'];
+  const allowed = ['policy_version', 'instance_id', 'error_code', 'task_id', 'worker_id', 'manual'];
   return Object.fromEntries(Object.entries(metadata).filter(([key, value]) => allowed.includes(key) && ['string', 'number', 'boolean'].includes(typeof value)));
 }
 export function csvCell(value: unknown): string {

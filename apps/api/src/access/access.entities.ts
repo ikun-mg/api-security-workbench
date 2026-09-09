@@ -247,6 +247,25 @@ export class AutomationActionEntity {
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
 }
 
+export type ManualDispositionDecision = 'CONFIRM_EXECUTED' | 'CONFIRM_NOT_EXECUTED' | 'CANCEL';
+
+@Entity('manual_dispositions')
+export class ManualDispositionEntity {
+  @PrimaryColumn('uuid') id!: string;
+  @Index({ unique: true }) @Column({ name: 'task_id', type: 'uuid' }) taskId!: string;
+  @Index() @Column({ name: 'project_id', type: 'uuid' }) projectId!: string;
+  @Column({ name: 'actor_user_id', type: 'uuid' }) actorUserId!: string;
+  @Column({ name: 'request_id', type: 'varchar', length: 128 }) requestId!: string;
+  @Column({ type: 'varchar', length: 32 }) decision!: ManualDispositionDecision;
+  @Column({ type: 'varchar', length: 500 }) reason!: string;
+  @Column({ name: 'evidence_reference', type: 'varchar', length: 160, nullable: true }) evidenceReference!: string | null;
+  @Column({ name: 'previous_task_status', type: 'varchar', length: 32 }) previousTaskStatus!: AutomationTaskStatus;
+  @Column({ name: 'resulting_task_status', type: 'varchar', length: 32 }) resultingTaskStatus!: AutomationTaskStatus;
+  @Column({ name: 'previous_call_state', type: 'varchar', length: 32, nullable: true }) previousCallState!: GatewayState | null;
+  @Column({ name: 'resulting_call_state', type: 'varchar', length: 32, nullable: true }) resultingCallState!: GatewayState | null;
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
+}
+
 @Entity('channel_states')
 export class ChannelStateEntity {
   @PrimaryColumn('uuid') id!: string;
@@ -300,6 +319,7 @@ export const ACCESS_ENTITIES = [
   AutomationTaskEntity,
   AutomationAttemptEntity,
   AutomationActionEntity,
+  ManualDispositionEntity,
   ChannelStateEntity,
   NodeHeartbeatEntity,
   AuditEventEntity,

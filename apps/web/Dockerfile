@@ -4,7 +4,8 @@ COPY package.json package-lock.json ./
 COPY apps/api/package.json apps/api/package.json
 COPY apps/harness/package.json apps/harness/package.json
 COPY apps/web/package.json apps/web/package.json
-RUN npm ci --no-audit --no-fund
+RUN npm install --global npm@11.19.1 --no-audit --no-fund \
+    && npm ci --no-audit --no-fund
 COPY apps/web apps/web
 RUN npm run build --workspace @secure-gateway/web
 
