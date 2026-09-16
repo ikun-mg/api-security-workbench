@@ -30,9 +30,9 @@ describe('configured HTTP request-body boundary', () => {
       server.listen(0, '127.0.0.1', resolve);
     });
     port = (server.address() as AddressInfo).port;
-  });
+  }, 30_000);
 
-  afterAll(async () => app.close());
+  afterAll(async () => app.close(), 30_000);
 
   it('accepts and parses a JSON body larger than the framework implicit default', async () => {
     const result = await post(Buffer.from(JSON.stringify({ padding: 'A'.repeat(128 * 1024) })), {

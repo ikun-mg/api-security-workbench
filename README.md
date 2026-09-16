@@ -2,7 +2,7 @@
 
 本仓库用于网络安全实训与 Web 工程化课程的综合项目。项目目标是在多台物理机器上部署一个完整 Web 系统，通过统一调用网关隔离真实上游密钥，对项目身份、权限、调用策略和异常状态进行管控，并以自动化处置、全链路追踪、安全验证和独立复现证明系统行为。
 
-第 10 轮仍是最新完成的本地聚合基线，状态以 EVD-10-001 为准。第 11 轮入口请求边界已完成实现和进程内真实 HTTP 验证，但 Docker Desktop 运行时故障阻止双 API/Nginx 与聚合复测，故尚未闭环或提交，部分证据见 EVD-11-001。本地闭环不等于真实业务处置、独立复现、外部物理节点验证或 WF-09 验收通过。
+第 11 轮是最新完成的本地聚合基线，状态以 EVD-11-002 为准。显式 1 MiB 入口边界已在主 API、副 API和 Nginx 验证，完整第 03～11 轮聚合通过；执行中发现的启动竞态、测试钩子超时和验收退出码假通过风险均保留失败并修正。该本地闭环不等于真实业务处置、独立复现、外部物理节点验证或 WF-09 验收通过。
 
 ## 当前范围
 
@@ -44,6 +44,7 @@
 - [OWASP ASVS 5.0.0 适用控制映射](docs/OWASP-ASVS-5.0.0映射.md)
 - [备份恢复与独立复现](docs/备份恢复与独立复现.md)
 - [需求追踪矩阵](docs/需求追踪矩阵.md)
+- [本地完成审计与外部门禁清单](docs/本地完成审计与外部门禁清单.md)
 - [UML 图索引与一致性说明](docs/UML图索引与一致性说明.md)
 - [UML 渲染图目录](docs/assets/uml/)
 - [项目工作流索引](docs/workflow/README.md)
@@ -118,7 +119,7 @@ Windows 中文路径下不要使用并行 Compose 构建；本机 Docker Desktop
 
 一键本地代码校验使用 `pwsh -NoProfile -File scripts/verify.ps1`，常见秘密模式检查使用 `pwsh -NoProfile -File scripts/secret-scan.ps1`。真实上游仍保持关闭。
 
-聚合本地验收使用 `pwsh -NoProfile -File scripts/acceptance-local.ps1`。该入口从代码校验、顺序构建、迁移和有界就绪检查开始，执行第 03～11 轮系统回归、审计链与隔离恢复、两个真实 Edge 流程及秘密扫描；最终边界必须明确真实上游、物理节点和人工 WF-09 均为 false。第 11 轮版本尚未取得该入口通过结果。
+聚合本地验收使用 `pwsh -NoProfile -File scripts/acceptance-local.ps1`。该入口从 fail-fast 代码校验、顺序构建、迁移和有界就绪检查开始，执行第 03～11 轮系统回归、审计链与隔离恢复、两个真实 Edge 流程及秘密扫描；最终边界明确真实上游、物理节点和人工 WF-09 均为 false。第 11 轮最终通过结果见 EVD-11-002。
 
 第 03 轮访问控制回归使用 `scripts/verify-round03-access.ps1`。运行前只通过进程环境变量 `ROUND03_ADMIN_SESSION` 注入一个已完成近期复验的本地管理员会话；脚本不保存或输出该令牌，并会创建唯一的测试用户和已停用测试项目。
 
@@ -136,7 +137,7 @@ Windows 中文路径下不要使用并行 Compose 构建；本机 Docker Desktop
 
 第 10 轮人工处置回归使用 `scripts/verify-round10-manual.ps1`，在双 API 与共享 PostgreSQL 上验证角色和近期复验、三种决定、并发冲突、安全重放、追加责任记录及审计链。`scripts/verify-round10-browser.ps1` 使用一次性 MFA 项目负责人夹具和真实 Edge 验证登录、不同时间步 TOTP 复验、提交与权威状态刷新；两者均只停用自己的夹具，不处理真实任务。
 
-第 11 轮入口回归使用 `scripts/verify-round11-ingress.ps1`，从运行中的 Compose API 容器分别访问主 API、第二 API 和 Nginx Web 反代，验证 128 KiB JSON、畸形 JSON、明文超限和 gzip 解压超限。当前脚本已接入聚合入口，但 Docker Desktop 环境修复前没有通过证据。
+第 11 轮入口回归使用 `scripts/verify-round11-ingress.ps1`，有界等待主 API、第二 API 和 Nginx Web 就绪后，从 Compose API 容器验证 128 KiB JSON、畸形 JSON、明文超限和 gzip 解压超限。三入口及聚合结果见 EVD-11-002。
 
 ## 完成状态说明
 
