@@ -14,19 +14,33 @@ export class ApiExceptionFilter implements ExceptionFilter {
     const request = context.getRequest<Request>();
     const response = context.getResponse<Response>();
     const isHttpException = exception instanceof HttpException;
-    const status = isHttpException
+    const parserFailure = classifyParserFailure(exception);
+    const status = parserFailure?.status ?? (isHttpException
       ? exception.getStatus()
-      : HttpStatus.INTERNAL_SERVER_ERROR;
+      : HttpStatus.INTERNAL_SERVER_ERROR);
     const body = isHttpException ? exception.getResponse() : undefined;
 
     response.status(status).json({
       request_id: request.requestId,
       status,
-      code: normalizeCode(body, status),
-      error: normalizeError(body, status),
+      code: parserFailure?.code ?? normalizeCode(body, status),
+      error: parserFailure?.message ?? normalizeError(body, status),
       timestamp: new Date().toISOString(),
     });
   }
+}
+
+export function classifyParserFailure(exception: unknown): { status: number; code: string; message: string } | null {
+  if (!exception || typeof exception !== 'object') return null;
+  const candidate = exception as { status?: unknown; statusCode?: unknown; type?: unknown };
+  const status = candidate.status ?? candidate.statusCode;
+  if (status === HttpStatus.PAYLOAD_TOO_LARGE && candidate.type === 'entity.too.large') {
+    return { status, code: 'REQUEST_BODY_TOO_LARGE', message: 'Request body exceeds the allowed size' };
+  }
+  if (status === HttpStatus.BAD_REQUEST && candidate.type === 'entity.parse.failed') {
+    return { status, code: 'MALFORMED_JSON', message: 'Request body is not valid JSON' };
+  }
+  return null;
 }
 
 function normalizeCode(body: unknown, status: number): string {

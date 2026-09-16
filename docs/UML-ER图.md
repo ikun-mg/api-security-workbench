@@ -1,0 +1,109 @@
+# UML ER 图
+
+![API 安全调用与自动化管控系统 ER 图](assets/uml/ER图.svg)
+
+```mermaid
+erDiagram
+  USERS ||--o{ USER_SESSIONS : owns
+  USERS ||--o{ MEMBERSHIPS : joins
+  USERS ||--o{ MANUAL_DISPOSITIONS : decides
+  PROJECTS ||--o{ MEMBERSHIPS : contains
+  PROJECTS ||--o{ PROJECT_TOKENS : issues
+  PROJECTS ||--o{ UPSTREAM_SERVICES : configures
+  UPSTREAM_SERVICES ||--o{ UPSTREAM_CREDENTIALS : protects
+  UPSTREAM_SERVICES ||--o{ UPSTREAM_PROBES : checks
+  PROJECTS ||--o{ POLICY_VERSIONS : versions
+  PROJECTS ||--o{ GATEWAY_REQUESTS : receives
+  PROJECT_TOKENS ||--o{ GATEWAY_REQUESTS : authenticates
+  POLICY_VERSIONS ||--o{ GATEWAY_REQUESTS : snapshots
+  GATEWAY_REQUESTS ||--o| IDEMPOTENCY_RECORDS : binds
+  GATEWAY_REQUESTS ||--o{ CALL_TRANSITIONS : records
+  GATEWAY_REQUESTS ||--o{ AUTOMATION_TASKS : triggers
+  AUTOMATION_TASKS ||--o{ AUTOMATION_ATTEMPTS : executes
+  AUTOMATION_TASKS ||--o{ AUTOMATION_ACTIONS : deduplicates
+  AUTOMATION_TASKS ||--o| MANUAL_DISPOSITIONS : resolves
+  PROJECTS ||--o{ MANUAL_DISPOSITIONS : records
+  PROJECTS ||--|| CHANNEL_STATES : controls
+  PROJECTS ||--o{ AUDIT_EVENTS : audits
+  AUDIT_CHAIN_HEADS ||--o{ AUDIT_EVENTS : anchors
+  USERS ||--o{ AUDIT_EVENTS : acts
+
+  USERS {
+    uuid id PK
+    string email UK
+    string status
+    string system_role
+  }
+  AUTHENTICATION_THROTTLES {
+    bytes subject_digest PK
+    int failure_count
+    datetime blocked_until
+  }
+  PROJECTS {
+    uuid id PK
+    string name
+    string status
+  }
+  MEMBERSHIPS {
+    uuid project_id FK
+    uuid user_id FK
+    string role
+  }
+  PROJECT_TOKENS {
+    uuid id PK
+    uuid project_id FK
+    bytes token_digest
+    string status
+  }
+  GATEWAY_REQUESTS {
+    uuid id PK
+    string request_id UK
+    uuid project_id FK
+    string request_digest
+    string status
+  }
+  AUTOMATION_TASKS {
+    uuid id PK
+    uuid project_id FK
+    uuid request_id FK
+    string operation_key UK
+    string status
+  }
+  MANUAL_DISPOSITIONS {
+    uuid id PK
+    uuid task_id FK,UK
+    uuid actor_user_id FK
+    string decision
+  }
+  AUDIT_EVENTS {
+    uuid id PK
+    uuid project_id FK
+    bigint chain_sequence
+    bytes event_hash
+  }
+  UPSTREAM_PROBES {
+    uuid id PK
+    uuid project_id FK
+    uuid upstream_service_id FK
+    string outcome
+  }
+  NODE_HEARTBEATS {
+    string instance_id PK
+    string role
+    datetime last_seen_at
+  }
+  AUDIT_CHAIN_HEADS {
+    string chain_key PK
+    bigint last_sequence
+    bytes last_hash
+  }
+```
+
+## 关键约束
+
+- `MEMBERSHIPS(project_id,user_id)`、项目内幂等键和任务操作键保持唯一；
+- 项目令牌只保存摘要，上游凭据只保存认证加密材料；
+- `CALL_TRANSITIONS`、`MANUAL_DISPOSITIONS` 和 `AUDIT_EVENTS` 按当前模型只追加；
+- `AUTHENTICATION_THROTTLES` 以 HMAC 主体摘要为键，故意不建立用户外键；`NODE_HEARTBEATS` 以进程实例为主体；
+- `AUDIT_CHAIN_HEADS` 是迁移建立的权威链头表，不是当前 TypeORM 业务实体；
+- 具体可空性、外键删除策略和枚举检查以迁移文件为权威来源。

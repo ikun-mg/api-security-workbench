@@ -57,6 +57,7 @@ Invoke-Step 'round09-authentication' { & (Join-Path $PSScriptRoot 'verify-round0
 Invoke-Step 'round09-real-browser' { & (Join-Path $PSScriptRoot 'verify-round09-browser.ps1') }
 Invoke-Step 'round10-manual-disposition' { & (Join-Path $PSScriptRoot 'verify-round10-manual.ps1') }
 Invoke-Step 'round10-real-browser' { & (Join-Path $PSScriptRoot 'verify-round10-browser.ps1') }
+Invoke-Step 'round11-ingress-boundary' { & (Join-Path $PSScriptRoot 'verify-round11-ingress.ps1') }
 Invoke-Step 'secret-scan' { & (Join-Path $PSScriptRoot 'secret-scan.ps1') }
 
 Write-Output '{"local_acceptance":"passed","real_upstream":false,"physical_nodes":false,"human_wf09":false}'

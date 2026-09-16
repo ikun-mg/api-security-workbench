@@ -17,5 +17,5 @@ if ($findings) {
   exit 1
 }
 
-Write-Output 'no common secret patterns found in tracked files'
+Write-Output 'no common secret patterns found in repository files'
 exit 0
