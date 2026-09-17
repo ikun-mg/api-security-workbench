@@ -59,12 +59,14 @@ try {
     'docs/安全设计与验证.md',
     'docs/工程化自检与评分依据.md',
     'docs/需求追踪矩阵.md',
+    'docs/负向场景验证矩阵.md',
     'docs/备份恢复与独立复现.md',
     'docs/本地完成审计与外部门禁清单.md',
     'docs/UML图索引与一致性说明.md',
     'docs/workflow/README.md',
     'docs/workflow/阶段验收与独立交接.md',
     'scripts/acceptance-local.ps1',
+    'scripts/verify-negative-scenarios.ps1',
     'scripts/verify-round08-recovery.ps1',
     'scripts/secret-scan.ps1'
   )
@@ -157,6 +159,7 @@ try {
   $evidenceHashes = @{
     'docs/evidence/第11轮/raw/完整聚合验收.txt' = 'eda744d914652ca96d48dbd9eb91e50585fedbcd2ae50a38b0c8ce66ccad5f83'
     'docs/evidence/第11轮/raw/生产依赖审计.txt' = '4b02d4a3c23d969c46bd2041360f80bfcb1fe760d9db864009acdd710f9de601'
+    'docs/evidence/第13轮/raw/完整负向专项验收.txt' = 'afe69b45a99916f58472df4e55aa32728f0725d2480a63bbb46a16edea7636a0'
   }
   foreach ($entry in $evidenceHashes.GetEnumerator()) {
     $path = Join-Path $repo $entry.Key
