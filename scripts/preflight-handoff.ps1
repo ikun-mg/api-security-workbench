@@ -117,21 +117,30 @@ try {
 
   $umlDocs = @(Get-ChildItem -LiteralPath (Join-Path $repo 'docs') -Filter 'UML-*.md' -File)
   $umlSvgs = @(Get-ChildItem -LiteralPath (Join-Path $repo 'docs\assets\uml') -Filter '*.svg' -File)
+  $umlPngs = @(Get-ChildItem -LiteralPath (Join-Path $repo 'docs\assets\uml') -Filter '*.png' -File)
   $mermaidBlocks = 0
   $svgReferences = New-Object System.Collections.Generic.HashSet[string]([StringComparer]::OrdinalIgnoreCase)
+  $pngReferences = New-Object System.Collections.Generic.HashSet[string]([StringComparer]::OrdinalIgnoreCase)
   foreach ($doc in $umlDocs) {
     $content = Get-Content -Raw -LiteralPath $doc.FullName
     $mermaidBlocks += ([regex]::Matches($content, '(?m)^```mermaid\s*$')).Count
     foreach ($match in [regex]::Matches($content, 'assets/uml/([^\s\)]+\.svg)')) {
       [void]$svgReferences.Add([Uri]::UnescapeDataString($match.Groups[1].Value))
     }
+    foreach ($match in [regex]::Matches($content, '!\[[^\]]*\]\(assets/uml/([^\s\)]+\.png)\)')) {
+      [void]$pngReferences.Add([Uri]::UnescapeDataString($match.Groups[1].Value))
+    }
   }
   Assert-True ($umlDocs.Count -eq 9) "Expected 9 UML documents, got $($umlDocs.Count)"
   Assert-True ($mermaidBlocks -eq 12) "Expected 12 Mermaid blocks, got $mermaidBlocks"
   Assert-True ($umlSvgs.Count -eq 12) "Expected 12 rendered UML SVGs, got $($umlSvgs.Count)"
+  Assert-True ($umlPngs.Count -eq 12) "Expected 12 UML PNG previews, got $($umlPngs.Count)"
   Assert-True ($svgReferences.Count -eq 12) "Expected 12 distinct UML SVG references, got $($svgReferences.Count)"
+  Assert-True ($pngReferences.Count -eq 12) "Expected 12 distinct embedded UML PNG previews, got $($pngReferences.Count)"
   $unreferencedSvgs = @($umlSvgs.Name | Where-Object { $_ -notin $svgReferences })
   Assert-True ($unreferencedSvgs.Count -eq 0) "Unreferenced UML SVGs: $($unreferencedSvgs -join ', ')"
+  $unreferencedPngs = @($umlPngs.Name | Where-Object { $_ -notin $pngReferences })
+  Assert-True ($unreferencedPngs.Count -eq 0) "Unreferenced UML PNG previews: $($unreferencedPngs -join ', ')"
 
   $markdownFiles = @(
     Get-Item -LiteralPath (Join-Path $repo 'README.md'), (Join-Path $repo 'AGENTS.md')
@@ -193,6 +202,7 @@ try {
     uml_documents = $umlDocs.Count
     mermaid_blocks = $mermaidBlocks
     uml_svgs = $umlSvgs.Count
+    uml_pngs = $umlPngs.Count
     evidence_hashes = $evidenceHashes.Count
     compose_services = $actualServices.Count
     node = $nodeVersionText
