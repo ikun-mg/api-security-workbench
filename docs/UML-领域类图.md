@@ -1,6 +1,8 @@
 # UML 领域类图
 
-![API 安全调用与自动化管控系统领域类图](assets/uml/领域类图.svg)
+![API 安全调用与自动化管控系统领域类图](assets/uml/domain-class.png)
+
+[放大查看 PNG](assets/uml/domain-class.png) · [查看 SVG 源图](assets/uml/领域类图.svg)
 
 ```mermaid
 classDiagram

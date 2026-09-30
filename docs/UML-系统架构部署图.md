@@ -2,7 +2,9 @@
 
 ## 目标三物理节点
 
-![目标三物理节点系统架构部署图](assets/uml/系统架构部署图.svg)
+![目标三物理节点系统架构部署图](assets/uml/deployment.png)
+
+[放大查看 PNG](assets/uml/deployment.png) · [查看 SVG 源图](assets/uml/系统架构部署图.svg)
 
 ```mermaid
 flowchart TB

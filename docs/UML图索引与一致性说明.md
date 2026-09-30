@@ -8,17 +8,17 @@ UML 图用于把需求、架构、数据、接口、状态、部署和运行证�
 
 | 图文说明 | 直接看图 | 回答的问题 | 权威对照 |
 | --- | --- | --- | --- |
-| [用例图](UML-用例图.md) | [SVG](assets/uml/用例图.svg) | 哪些主体能做什么 | 需求规格、角色权限矩阵 |
-| [领域类图](UML-领域类图.md) | [SVG](assets/uml/领域类图.svg) | 核心对象、服务和职责如何组织 | 代码模块、数据模型 |
-| [ER 图](UML-ER图.md) | [SVG](assets/uml/ER图.svg) | 权威数据实体如何关联 | TypeORM 实体、迁移、数据模型 |
-| [组件图](UML-组件图.md) | [SVG](assets/uml/组件图.svg) | Web、API、Worker、数据库和上游如何依赖 | 架构设计、Compose |
-| [核心业务流程图](UML-核心业务流程图.md) | [SVG](assets/uml/核心业务流程图.svg) | 一次调用如何从准入走到终态 | 网关契约、调用状态机 |
-| [系统架构部署图](UML-系统架构部署图.md) | [SVG](assets/uml/系统架构部署图.svg) | 本地和三物理节点如何部署 | 多节点部署与运维 |
-| [安全调用与异常处置时序图](UML-安全调用与异常处置时序图.md) | [正常调用](assets/uml/安全调用-正常时序图.svg) / [异常处置](assets/uml/安全调用-异常处置时序图.svg) | 正常结果和执行未知如何交互 | 接口、网关、自动化设计 |
-| [自动化处置活动图](UML-自动化处置活动图.md) | [SVG](assets/uml/自动化处置活动图.svg) | Worker 的领取、核对、重试和人工门禁如何分支 | 自动化状态机 |
-| [状态机图](UML-状态机图.md) | [调用](assets/uml/调用状态机图.svg) / [任务](assets/uml/自动任务状态机图.svg) / [通道](assets/uml/通道状态机图.svg) | 调用、任务和通道状态怎样转换 | 两份状态机权威文档 |
+| [用例图](UML-用例图.md) | [PNG](assets/uml/use-case.png) | 哪些主体能做什么 | 需求规格、角色权限矩阵 |
+| [领域类图](UML-领域类图.md) | [PNG](assets/uml/domain-class.png) | 核心对象、服务和职责如何组织 | 代码模块、数据模型 |
+| [ER 图](UML-ER图.md) | [PNG](assets/uml/er.png) | 权威数据实体如何关联 | TypeORM 实体、迁移、数据模型 |
+| [组件图](UML-组件图.md) | [PNG](assets/uml/component.png) | Web、API、Worker、数据库和上游如何依赖 | 架构设计、Compose |
+| [核心业务流程图](UML-核心业务流程图.md) | [PNG](assets/uml/core-business-flow.png) | 一次调用如何从准入走到终态 | 网关契约、调用状态机 |
+| [系统架构部署图](UML-系统架构部署图.md) | [PNG](assets/uml/deployment.png) | 本地和三物理节点如何部署 | 多节点部署与运维 |
+| [安全调用与异常处置时序图](UML-安全调用与异常处置时序图.md) | [正常调用](assets/uml/gateway-normal-sequence.png) / [异常处置](assets/uml/gateway-exception-sequence.png) | 正常结果和执行未知如何交互 | 接口、网关、自动化设计 |
+| [自动化处置活动图](UML-自动化处置活动图.md) | [PNG](assets/uml/automation-activity.png) | Worker 的领取、核对、重试和人工门禁如何分支 | 自动化状态机 |
+| [状态机图](UML-状态机图.md) | [调用](assets/uml/call-state.png) / [任务](assets/uml/automation-task-state.png) / [通道](assets/uml/channel-state.png) | 调用、任务和通道状态怎样转换 | 两份状态机权威文档 |
 
-全部渲染文件位于 `docs/assets/uml/`。每份图文说明在页面顶部嵌入对应 SVG，下方保留 Mermaid 源码，既能直接查看，也能审查和重新生成。
+全部渲染文件位于 `docs/assets/uml/`。每份图文说明在页面顶部嵌入 PNG 预览，同时保留 SVG 源图链接和 Mermaid 源码。PNG 由 `node scripts/render-uml-previews.mjs` 根据 SVG 生成；修改 Mermaid 后须先更新 SVG，再重新生成 PNG，避免三者不一致。
 
 ## 3. 一致性规则
 

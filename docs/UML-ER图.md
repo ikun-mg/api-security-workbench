@@ -1,6 +1,8 @@
 # UML ER 图
 
-![API 安全调用与自动化管控系统 ER 图](assets/uml/ER图.svg)
+![API 安全调用与自动化管控系统 ER 图](assets/uml/er.png)
+
+[放大查看 PNG](assets/uml/er.png) · [查看 SVG 源图](assets/uml/ER图.svg)
 
 ```mermaid
 erDiagram

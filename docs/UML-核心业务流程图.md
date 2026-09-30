@@ -1,6 +1,8 @@
 # UML 核心业务流程图
 
-![安全调用核心业务流程图](assets/uml/核心业务流程图.svg)
+![安全调用核心业务流程图](assets/uml/core-business-flow.png)
+
+[放大查看 PNG](assets/uml/core-business-flow.png) · [查看 SVG 源图](assets/uml/核心业务流程图.svg)
 
 ```mermaid
 flowchart TD
