@@ -3,8 +3,10 @@ if ($PSVersionTable.PSVersion.Major -lt 7) { throw 'PowerShell 7 or newer is req
 
 $compose = (Resolve-Path (Join-Path $PSScriptRoot '..\deploy\compose.yaml')).Path
 $fixtureSource = Get-Content -Raw (Join-Path $PSScriptRoot 'verify-round08-fixture.mjs')
+$fixturePath = (Resolve-Path (Join-Path $PSScriptRoot 'verify-round08-fixture.mjs')).Path
 $runId = [Guid]::NewGuid().ToString('N')
 $containerName = "api-security-restore-$runId"
+$fixtureRemotePath = "/tmp/verify-round08-fixture-$runId.mjs"
 $tempRoot = [System.IO.Path]::GetFullPath([System.IO.Path]::GetTempPath())
 $workDirectory = [System.IO.Path]::GetFullPath((Join-Path $tempRoot "api-security-backup-$runId"))
 $dumpPath = Join-Path $workDirectory 'gateway.dump'
@@ -16,8 +18,11 @@ if (-not $workDirectory.StartsWith($tempRoot, [System.StringComparison]::Ordinal
 New-Item -ItemType Directory -Path $workDirectory | Out-Null
 
 try {
-  $fixture = $fixtureSource |
-    docker compose -f $compose exec -T -e ROUND08_LOCAL_RECOVERY=1 api node --input-type=module - start |
+  # Copy the module into the container instead of piping it through PowerShell.
+  # Native stdin piping can truncate template literals on Windows PowerShell.
+  docker compose -f $compose cp $fixturePath "api:$fixtureRemotePath" | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw 'Unable to copy recovery fixture into api container.' }
+  $fixture = docker compose -f $compose exec -T -e ROUND08_LOCAL_RECOVERY=1 api node $fixtureRemotePath start |
     ConvertFrom-Json
   if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($fixture.project_id)) { throw 'Unable to create recovery fixture.' }
 
@@ -80,11 +85,11 @@ try {
   } | ConvertTo-Json -Compress
 } finally {
   if ($fixture -and $fixture.project_id) {
-    $cleanup = $fixtureSource |
-      docker compose -f $compose exec -T -e ROUND08_LOCAL_RECOVERY=1 api node --input-type=module - finish $fixture.project_id |
+    $cleanup = docker compose -f $compose exec -T -e ROUND08_LOCAL_RECOVERY=1 api node $fixtureRemotePath finish $fixture.project_id |
       ConvertFrom-Json
     if ($LASTEXITCODE -ne 0 -or $cleanup.fixture_disabled -ne $true) { Write-Error 'Recovery fixture cleanup failed.' }
   }
+  docker compose -f $compose exec -T api rm -f $fixtureRemotePath *> $null
   if ($containerStarted -and $containerName.StartsWith('api-security-restore-')) {
     docker rm -f $containerName *> $null
   }
