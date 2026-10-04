@@ -4,7 +4,7 @@
 
 ![正常调用与幂等重放时序图](assets/uml/gateway-normal-sequence.png)
 
-[放大查看 PNG](assets/uml/gateway-normal-sequence.png) · [查看 SVG 源图](assets/uml/安全调用-正常时序图.svg)
+[查看 SVG 源图](assets/uml/安全调用-正常时序图.svg)
 
 ```mermaid
 sequenceDiagram
@@ -35,7 +35,7 @@ sequenceDiagram
 
 ![超时、核对与人工处置时序图](assets/uml/gateway-exception-sequence.png)
 
-[放大查看 PNG](assets/uml/gateway-exception-sequence.png) · [查看 SVG 源图](assets/uml/安全调用-异常处置时序图.svg)
+[查看 SVG 源图](assets/uml/安全调用-异常处置时序图.svg)
 
 ```mermaid
 sequenceDiagram

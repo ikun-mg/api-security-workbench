@@ -4,7 +4,7 @@
 
 ![调用状态机图](assets/uml/call-state.png)
 
-[放大查看 PNG](assets/uml/call-state.png) · [查看 SVG 源图](assets/uml/调用状态机图.svg)
+[查看 SVG 源图](assets/uml/调用状态机图.svg)
 
 ```mermaid
 stateDiagram-v2
@@ -30,7 +30,7 @@ stateDiagram-v2
 
 ![自动任务状态机图](assets/uml/automation-task-state.png)
 
-[放大查看 PNG](assets/uml/automation-task-state.png) · [查看 SVG 源图](assets/uml/自动任务状态机图.svg)
+[查看 SVG 源图](assets/uml/自动任务状态机图.svg)
 
 ```mermaid
 stateDiagram-v2
@@ -55,7 +55,7 @@ stateDiagram-v2
 
 ![项目调用通道状态机图](assets/uml/channel-state.png)
 
-[放大查看 PNG](assets/uml/channel-state.png) · [查看 SVG 源图](assets/uml/通道状态机图.svg)
+[查看 SVG 源图](assets/uml/通道状态机图.svg)
 
 ```mermaid
 stateDiagram-v2

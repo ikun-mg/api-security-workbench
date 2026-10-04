@@ -2,7 +2,7 @@
 
 ![API 安全调用与自动化管控系统组件图](assets/uml/component.png)
 
-[放大查看 PNG](assets/uml/component.png) · [查看 SVG 源图](assets/uml/组件图.svg)
+[查看 SVG 源图](assets/uml/组件图.svg)
 
 ```mermaid
 flowchart LR

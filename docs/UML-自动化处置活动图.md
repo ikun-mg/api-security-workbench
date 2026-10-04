@@ -2,7 +2,7 @@
 
 ![自动化任务处置活动图](assets/uml/automation-activity.png)
 
-[放大查看 PNG](assets/uml/automation-activity.png) · [查看 SVG 源图](assets/uml/自动化处置活动图.svg)
+[查看 SVG 源图](assets/uml/自动化处置活动图.svg)
 
 ```mermaid
 flowchart TD
