@@ -16,11 +16,29 @@ UML 图用于把需求、架构、数据、接口、状态、部署和运行证�
 | [系统架构部署图](UML-系统架构部署图.md) | [PNG](assets/uml/deployment.png) | 本地和三物理节点如何部署 | 多节点部署与运维 |
 | [安全调用与异常处置时序图](UML-安全调用与异常处置时序图.md) | [正常调用](assets/uml/gateway-normal-sequence.png) / [异常处置](assets/uml/gateway-exception-sequence.png) | 正常结果和执行未知如何交互 | 接口、网关、自动化设计 |
 | [自动化处置活动图](UML-自动化处置活动图.md) | [PNG](assets/uml/automation-activity.png) | Worker 的领取、核对、重试和人工门禁如何分支 | 自动化状态机 |
+| [固定规则判定活动图](UML-固定规则判定活动图.md) | [PNG](assets/uml/fixed-rule-activity.png) | v3 候选、事件保持、退出与容量观察如何判定 | 固定规则实验规格、`scripts/experiments/engines.mjs`；仅离线验证 |
+| [在线观察窗口活动图](UML-在线观察窗口活动图.md) | [PNG](assets/uml/online-observer-activity.png) | 采集、投影、双窗核验、受控暂停与人工恢复怎样分支 | 在线固定规则采集与处置规格、`apps/api/src/online-rules/`、通道控制 |
 | [状态机图](UML-状态机图.md) | [调用](assets/uml/call-state.png) / [任务](assets/uml/automation-task-state.png) / [通道](assets/uml/channel-state.png) | 调用、任务和通道状态怎样转换 | 两份状态机权威文档 |
 
-全部渲染文件位于 `docs/assets/uml/`。每份图文说明在页面顶部嵌入 PNG 预览，同时保留 SVG 源图链接和 Mermaid 源码。PNG 由 `node scripts/render-uml-previews.mjs` 根据 SVG 生成；修改 Mermaid 后须先更新 SVG，再重新生成 PNG，避免三者不一致。
+全部渲染文件位于 `docs/assets/uml/`。每份图文说明在页面顶部嵌入 PNG 预览，同时保留 SVG 源图链接和 Mermaid 源码。第29轮受影响的 ER、领域类、通道状态和在线活动图已依据对应权威文档更新，并需重新渲染 SVG/PNG 目视检查。固定规则离线活动图不证明线上规则表现；本地在线图不证明真实上游、生产或物理部署。
 
 ## 3. 一致性规则
+
+第20轮按 ADR-021 接入独立 `openai` 分支，重新检查并渲染组件、正常/异常时序和自动化活动图；图中区分 Harness、本地假网络适配器及尚未验证的真实供应商网络。部署拓扑未变，三物理节点仍是目标；本地图示不能代替真实调用或物理节点证据。
+
+第23轮按 ADR-022 在隔离环境完成准入/重放采集和观察窗口子集；第24轮按 ADR-023 补上事务内预建/锁窗与晚到事件失效，同步正常时序和在线观察活动图及其 SVG/PNG。新图只表示 `online-observer-v0` 的本地候选，不复用离线固定规则图充当线上告警证据；拒绝事件、正式规则动作和三物理节点仍不在已实现图形结论中。
+
+第25轮按 ADR-024 再同步在线观察活动图与正常调用时序图：权威结果事务不写观察表，Worker 独立轮转比较来源哈希；图中的 `LATE_REVISION` 是异步结果，不承诺即时失效。两图及 SVG/PNG 已重新渲染抽查；未来授权读取 API、具体 Harness 自动暂停和外部部署尚无实现图，不能从现图推断完成。
+
+第26轮按 ADR-025 更新用例图和组件图的受限观察读取能力，SVG/PNG 已重新渲染抽查；图中读取只在数据库快照内核验，不新增固定规则告警或自动动作。具体 Harness 自动暂停与外部部署仍无已实现图。
+
+第27轮按 ADR-026 更新在线观察活动图的策略拒绝分支：仅已知策略拒绝关联哈希审计写入 `PROJECT_DENIED`，写入失败回滚审计且不发送；读取与 Worker 共同核对拒绝来源。SVG/PNG 已重新生成并目视检查；图不代表完整拒绝采集、在线风险告警或自动暂停。
+
+第28轮按 ADR-027 更新在线观察活动图，补充 `fixed-online-v1` 固定规则投影、独立证据不足/未命中/命中分支。第29轮按 ADR-028 补充单项目受控 Harness 双窗暂停、哈希重算、动作账本/审计，以及严格人工恢复门禁；第30轮按 ADR-029 补充显式模式下的持久候选有界扫描、事务失败回滚与新 Worker 重试。第31轮重新核查项目 allowlist 边界，第32轮验证并发重扫未改变状态机与控制流，因此均未产生重复图例。在线观察活动图 Mermaid、SVG、PNG 于第30轮重新渲染目视检查。EVD-29～32-001 仅为本地隔离库/应用进程证据；不代表生产、真实上游、外部 Harness、三物理节点、数据库故障切换或 WF-09 完成。
+
+第59轮 ADR-034/CHG-056改变仓库本地Harness Compose网络：authority/edge internal、ingress普通网络，只有Web/Nginx双网；API/Worker/Harness不接ingress。领域、状态机和目标三物理节点拓扑不变。部署图当前状态说明区分配置级分网和仍运行的旧网络，并记录Web出站残余及PG18数据卷迁移门禁；Mermaid目标拓扑未变，本轮重新渲染既有部署预览。
+
+第60轮 ADR-035/CHG-057 增加工作台固定规则开发搜索API与离线研究支路，未变更业务实体、状态机或部署节点；组件图增加管理员UI、Harness API、固定CLI、私有目录和聚合白名单依赖。仅此组件图受影响，须重新渲染 SVG/PNG 并检查 Web 预览；不能据静态图宣称当前主Compose已运行新版本。
 
 1. 图中的角色必须来自 `角色权限矩阵.md`，页面是否显示不能代替后端授权；
 2. 类和实体必须能定位到 `apps/api/src` 或明确标记为目标模型；

@@ -16,8 +16,17 @@ erDiagram
   UPSTREAM_SERVICES ||--o{ UPSTREAM_PROBES : checks
   PROJECTS ||--o{ POLICY_VERSIONS : versions
   PROJECTS ||--o{ GATEWAY_REQUESTS : receives
+  PROJECTS ||--o{ ONLINE_RULE_EVENTS : observes
+  PROJECTS ||--o{ ONLINE_RULE_WINDOWS : groups
+  PROJECTS ||--o{ ONLINE_RULE_ACTIONS : controls
   PROJECT_TOKENS ||--o{ GATEWAY_REQUESTS : authenticates
   POLICY_VERSIONS ||--o{ GATEWAY_REQUESTS : snapshots
+  POLICY_VERSIONS ||--o{ ONLINE_RULE_EVENTS : snapshots
+  POLICY_VERSIONS ||--o{ ONLINE_RULE_WINDOWS : scopes
+  POLICY_VERSIONS ||--o{ ONLINE_RULE_ACTIONS : versions_rule_action
+  ONLINE_RULE_WINDOWS o|--o{ ONLINE_RULE_ACTIONS : supplies_adjacent_evidence
+  GATEWAY_REQUESTS o|--o{ ONLINE_RULE_EVENTS : optional_call_source
+  AUDIT_EVENTS o|--o| ONLINE_RULE_EVENTS : optional_denial_source
   GATEWAY_REQUESTS ||--o| IDEMPOTENCY_RECORDS : binds
   GATEWAY_REQUESTS ||--o{ CALL_TRANSITIONS : records
   GATEWAY_REQUESTS ||--o{ AUTOMATION_TASKS : triggers
@@ -29,6 +38,7 @@ erDiagram
   PROJECTS ||--o{ AUDIT_EVENTS : audits
   AUDIT_CHAIN_HEADS ||--o{ AUDIT_EVENTS : anchors
   USERS ||--o{ AUDIT_EVENTS : acts
+  USERS o|--o{ ONLINE_RULE_ACTIONS : manually_resumes
 
   USERS {
     uuid id PK
@@ -63,6 +73,40 @@ erDiagram
     uuid project_id FK
     string request_digest
     string status
+  }
+  ONLINE_RULE_EVENTS {
+    uuid id PK
+    string operation_key UK
+    uuid project_id FK
+    uuid gateway_request_id FK "nullable except admitted/replay"
+    uuid audit_event_id FK,UK "nullable except project_denied"
+    uuid policy_version_id FK
+    string kind
+    int gateway_inflight
+    datetime window_start
+  }
+  ONLINE_RULE_WINDOWS {
+    uuid id PK
+    uuid project_id FK
+    uuid policy_version_id FK
+    datetime window_start
+    string rule_version
+    string status
+    string source_hash
+  }
+  ONLINE_RULE_ACTIONS {
+    uuid id PK
+    string operation_key UK
+    uuid project_id FK
+    uuid policy_version_id FK "nullable for manual resume"
+    string action_type
+    uuid first_window_id FK "nullable for manual resume"
+    uuid second_window_id FK "nullable for manual resume"
+    string first_source_hash
+    string second_source_hash
+    uuid actor_user_id FK "nullable for automatic pause"
+    string request_id
+    string evidence_reference
   }
   AUTOMATION_TASKS {
     uuid id PK
@@ -108,4 +152,5 @@ erDiagram
 - `CALL_TRANSITIONS`、`MANUAL_DISPOSITIONS` 和 `AUDIT_EVENTS` 按当前模型只追加；
 - `AUTHENTICATION_THROTTLES` 以 HMAC 主体摘要为键，故意不建立用户外键；`NODE_HEARTBEATS` 以进程实例为主体；
 - `AUDIT_CHAIN_HEADS` 是迁移建立的权威链头表，不是当前 TypeORM 业务实体；
+- 第27轮 `ONLINE_RULE_EVENTS` 区分互斥来源：准入/重放必须关联 `gateway_request_id`，策略已知拒绝必须关联唯一 `audit_event_id`，拒绝没有虚构的调用 ID；不复制正文、密钥或用量。窗口只作本地观察候选；无法按策略归属的历史拒绝不回填，迁移时旧窗口保守标记待核验，迟到结果标失效且不自动改通道；
 - 具体可空性、外键删除策略和枚举检查以迁移文件为权威来源。

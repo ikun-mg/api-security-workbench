@@ -1,17 +1,21 @@
 import { HttpException, HttpStatus, Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { randomUUID } from 'node:crypto';
-import { DataSource, EntityManager } from 'typeorm';
+import { DataSource, EntityManager, IsNull } from 'typeorm';
 import {
   AutomationActionEntity, AutomationAttemptEntity, AutomationTaskEntity,
   CallTransitionEntity, ChannelStateEntity, GatewayRequestEntity,
+  ProjectEntity, UpstreamCredentialEntity, UpstreamServiceEntity,
 } from '../access/access.entities.js';
 import { getEnvironment } from '../config/environment.js';
 import { assertGatewayTransition } from '../gateway/gateway.state.js';
+import { retrieveOpenAITextResponse } from '../gateway/openai-responses.adapter.js';
+import { decryptValue } from '../security/secrets.js';
 
 const LEASE_MS = 2_000;
 const RETRY_MS = 500;
 const FAILURE_THRESHOLD = 2;
+const FIXED_RULE_MANUAL_RECOVERY_REASON = 'ONLINE_FIXED_RULE_CONFIRMED';
 
 @Injectable()
 export class AutomationService implements OnModuleInit, OnModuleDestroy {
@@ -35,12 +39,18 @@ export class AutomationService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  async scheduleUnknown(manager: EntityManager, request: GatewayRequestEntity, trustedResponseId: string | null): Promise<void> {
+  async scheduleUnknown(
+    manager: EntityManager, request: GatewayRequestEntity, trustedResponseId: string | null,
+    source?: { kind: 'OPENAI_RESPONSES'; credentialId: string },
+  ): Promise<void> {
     await manager.save(manager.create(AutomationTaskEntity, {
       id: randomUUID(), projectId: request.projectId, gatewayRequestId: request.id,
       type: 'RECONCILE_CALL', status: trustedResponseId ? 'PENDING' : 'MANUAL_REQUIRED',
       ruleId: trustedResponseId ? 'AUT-003' : 'AUT-007', operationKey: `reconcile:${request.id}`,
-      payload: trustedResponseId ? { upstream_response_id: trustedResponseId } : { reason: 'TRUSTED_RESPONSE_ID_MISSING' },
+      payload: trustedResponseId
+        ? { upstream_response_id: trustedResponseId,
+          ...(source ? { upstream_kind: source.kind, credential_id: source.credentialId } : { upstream_kind: 'HARNESS' }) }
+        : { reason: 'TRUSTED_RESPONSE_ID_MISSING', upstream_kind: source?.kind ?? 'HARNESS' },
       attemptCount: 0, maxAttempts: 3, availableAt: new Date(), expiresAt: new Date(Date.now() + 10 * 60_000), leaseOwner: null,
       leaseExpiresAt: null, currentAttemptId: null,
       lastErrorCode: trustedResponseId ? null : 'TRUSTED_RESPONSE_ID_MISSING',
@@ -109,21 +119,72 @@ export class AutomationService implements OnModuleInit, OnModuleDestroy {
 
   private async reconcile(task: AutomationTaskEntity, attemptId: string): Promise<void> {
     const responseId = task.payload.upstream_response_id;
-    if (typeof responseId !== 'string' || !/^hresp_[0-9a-f-]+$/.test(responseId)) return this.manual(task.id, attemptId, 'TRUSTED_RESPONSE_ID_INVALID');
-    const base = getEnvironment().harnessBaseUrl;
-    if (!base) throw new Error('harness_disabled');
-    const response = await fetch(`${base.replace(/\/$/, '')}/v1/responses/${responseId}`, { redirect: 'error', signal: AbortSignal.timeout(1_500) });
-    if (!response.ok) { await response.body?.cancel(); throw new Error(`reconcile_${response.status}`); }
-    const parsed = await response.json() as Record<string, unknown>;
-    if (parsed.id !== responseId || parsed.status !== 'completed' || typeof parsed.output_text !== 'string' || !parsed.usage) throw new Error('invalid_reconcile_response');
-    await this.dataSource.transaction(async (manager) => {
+    if (typeof responseId !== 'string') return this.manual(task.id, attemptId, 'TRUSTED_RESPONSE_ID_INVALID');
+    const linked = await this.dataSource.transaction(async (manager) => manager.findOneBy(GatewayRequestEntity, {
+      id: task.gatewayRequestId!, projectId: task.projectId,
+      upstreamResponseId: responseId, state: 'EXECUTION_UNKNOWN',
+    }));
+    if (!linked) return this.manual(task.id, attemptId, 'CALL_LINK_MISMATCH');
+    const source = task.payload.upstream_kind ?? 'HARNESS';
+    let outputText: string;
+    let usage: Record<string, number>;
+    if (source === 'OPENAI_RESPONSES') {
+      if (!/^resp_[A-Za-z0-9_-]{1,128}$/.test(responseId) ||
+        typeof task.payload.credential_id !== 'string') {
+        return this.manual(task.id, attemptId, 'TRUSTED_RESPONSE_ID_INVALID');
+      }
+      if (getEnvironment().upstreamMode !== 'openai' || !getEnvironment().upstreamWf08Ref) {
+        return this.manual(task.id, attemptId, 'UPSTREAM_MODE_CHANGED');
+      }
+      const secret = await this.dataSource.transaction(async (manager) => {
+        const project = await manager.findOneBy(ProjectEntity, { id: task.projectId, status: 'ACTIVE' });
+        const service = await manager.findOneBy(UpstreamServiceEntity, {
+          projectId: task.projectId, kind: 'OPENAI_RESPONSES', status: 'ACTIVE',
+        });
+        if (!project || !service || service.baseUrl !== 'https://api.openai.com/v1') return null;
+        const credential = await manager.findOneBy(UpstreamCredentialEntity, {
+          id: task.payload.credential_id as string,
+          projectId: task.projectId, upstreamServiceId: service.id, supersededAt: IsNull(),
+        });
+        if (!credential) return null;
+        try { return decryptValue(credential, getEnvironment().credentialMasterKey); }
+        catch { return null; }
+      });
+      if (!secret) return this.manual(task.id, attemptId, 'UPSTREAM_CREDENTIAL_CHANGED');
+      const outcome = await retrieveOpenAITextResponse(responseId, secret, fetch);
+      if (outcome.kind !== 'confirmed') throw new Error('openai_reconcile_unconfirmed');
+      outputText = outcome.outputText;
+      usage = outcome.usage;
+    } else if (source === 'HARNESS' && /^hresp_[0-9a-f-]+$/.test(responseId)) {
+      if (getEnvironment().upstreamMode !== 'harness') return this.manual(task.id, attemptId, 'UPSTREAM_MODE_CHANGED');
+      const base = getEnvironment().harnessBaseUrl;
+      if (!base) return this.manual(task.id, attemptId, 'UPSTREAM_MODE_CHANGED');
+      const response = await fetch(`${base.replace(/\/$/, '')}/v1/responses/${responseId}`, { redirect: 'error', signal: AbortSignal.timeout(1_500) });
+      if (!response.ok) { await response.body?.cancel(); throw new Error(`reconcile_${response.status}`); }
+      const parsed = await response.json() as Record<string, unknown>;
+      if (parsed.id !== responseId || parsed.status !== 'completed' || typeof parsed.output_text !== 'string' || !parsed.usage) throw new Error('invalid_reconcile_response');
+      outputText = parsed.output_text;
+      usage = parsed.usage as Record<string, number>;
+    } else {
+      return this.manual(task.id, attemptId, 'TRUSTED_RESPONSE_ID_INVALID');
+    }
+    const committed = await this.dataSource.transaction(async (manager) => {
       const current = await this.owned(manager, task.id, attemptId);
       const request = await manager.findOneByOrFail(GatewayRequestEntity, { id: task.gatewayRequestId! });
+      if (request.projectId !== task.projectId || request.upstreamResponseId !== responseId) {
+        throw new Error('call_link_mismatch');
+      }
+      if (source === 'OPENAI_RESPONSES') {
+        const stillCurrent = await manager.findOneBy(UpstreamCredentialEntity, {
+          id: task.payload.credential_id as string, projectId: task.projectId, supersededAt: IsNull(),
+        });
+        if (!stillCurrent) return false;
+      }
       await manager.createQueryBuilder().insert().into(AutomationActionEntity).values({ id: randomUUID(), operationKey: current.operationKey, taskId: current.id, actionType: 'CONFIRM_EXECUTION' }).orIgnore().execute();
       if (request.state === 'EXECUTION_UNKNOWN') {
         assertGatewayTransition(request.state, 'EXECUTION_CONFIRMED');
         request.state = 'EXECUTION_CONFIRMED'; request.upstreamResponseId = responseId;
-        request.outputText = parsed.output_text as string; request.usage = parsed.usage as Record<string, number>; request.errorCode = null;
+        request.outputText = outputText; request.usage = usage; request.errorCode = null;
         await manager.save(request);
         await manager.save(manager.create(CallTransitionEntity, {
           id: randomUUID(), gatewayRequestId: request.id, projectId: request.projectId,
@@ -132,18 +193,32 @@ export class AutomationService implements OnModuleInit, OnModuleDestroy {
         }));
       }
       await this.succeed(manager, current, attemptId);
+      return true;
     });
+    if (!committed) await this.manual(task.id, attemptId, 'UPSTREAM_CREDENTIAL_CHANGED');
   }
 
   private async probe(task: AutomationTaskEntity, attemptId: string): Promise<void> {
+    if (getEnvironment().upstreamMode !== 'harness') return this.manual(task.id, attemptId, 'REAL_UPSTREAM_PROBE_NOT_AUTHORIZED');
     const base = getEnvironment().harnessBaseUrl;
     if (!base) throw new Error('harness_disabled');
-    await this.dataSource.transaction(async (manager) => {
+    const shouldProbe = await this.dataSource.transaction(async (manager) => {
       const current = await this.owned(manager, task.id, attemptId);
-      const channel = await manager.findOneBy(ChannelStateEntity, { projectId: task.projectId });
-      if (!channel || !['AUTO_PAUSED', 'PROBING'].includes(channel.status)) return this.succeed(manager, current, attemptId);
-      channel.status = 'PROBING'; channel.probeAttempts += 1; await manager.save(channel);
+      const channels = await manager.query<Array<{ id: string; status: string; last_reason: string | null }>>(
+        'SELECT id,status,last_reason FROM channel_states WHERE project_id=$1 FOR UPDATE', [task.projectId]);
+      const channel = channels[0];
+      if (channel?.last_reason === FIXED_RULE_MANUAL_RECOVERY_REASON) {
+        await this.markManual(manager, current, attemptId, 'MANUAL_RULE_RECOVERY_REQUIRED');
+        return false;
+      }
+      if (!channel || !['AUTO_PAUSED', 'PROBING'].includes(channel.status)) {
+        await this.succeed(manager, current, attemptId); return false;
+      }
+      const entity = await manager.findOneByOrFail(ChannelStateEntity, { projectId: task.projectId });
+      entity.status = 'PROBING'; entity.probeAttempts += 1; await manager.save(entity);
+      return true;
     });
+    if (!shouldProbe) return;
     const response = await fetch(`${base.replace(/\/$/, '')}/health/ready`, { redirect: 'error', signal: AbortSignal.timeout(1_000) });
     if (!response.ok) { await response.body?.cancel(); throw new Error('probe_failed'); }
     await response.body?.cancel();
@@ -161,15 +236,39 @@ export class AutomationService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async evaluateRecovery(task: AutomationTaskEntity, attemptId: string): Promise<void> {
+    if (getEnvironment().upstreamMode !== 'harness') return this.manual(task.id, attemptId, 'REAL_UPSTREAM_PROBE_NOT_AUTHORIZED');
     const base = getEnvironment().harnessBaseUrl;
     if (!base) throw new Error('harness_disabled');
+    const shouldEvaluate = await this.dataSource.transaction(async (manager) => {
+      const current = await this.owned(manager, task.id, attemptId);
+      const channels = await manager.query<Array<{ status: string; last_reason: string | null }>>(
+        'SELECT status,last_reason FROM channel_states WHERE project_id=$1 FOR UPDATE', [task.projectId]);
+      if (channels[0]?.last_reason === FIXED_RULE_MANUAL_RECOVERY_REASON) {
+        await this.markManual(manager, current, attemptId, 'MANUAL_RULE_RECOVERY_REQUIRED');
+        return false;
+      }
+      if (channels[0]?.status !== 'RECOVERING') {
+        await this.succeed(manager, current, attemptId); return false;
+      }
+      return true;
+    });
+    if (!shouldEvaluate) return;
     const response = await fetch(`${base.replace(/\/$/, '')}/health/ready`, { redirect: 'error', signal: AbortSignal.timeout(1_000) });
     if (!response.ok) { await response.body?.cancel(); throw new Error('recovery_confirmation_failed'); }
     await response.body?.cancel();
     await this.dataSource.transaction(async (manager) => {
       const current = await this.owned(manager, task.id, attemptId);
-      const channel = await manager.findOneBy(ChannelStateEntity, { projectId: task.projectId });
-      if (channel?.status === 'RECOVERING') { channel.status = 'ACTIVE'; channel.consecutiveFailures = 0; channel.lastReason = 'CONTROLLED_RECOVERY'; await manager.save(channel); }
+      const channelRows = await manager.query<Array<{ id: string; status: string; last_reason: string | null }>>(
+        'SELECT id,status,last_reason FROM channel_states WHERE project_id=$1 FOR UPDATE', [task.projectId]);
+      const channel = channelRows[0];
+      if (channel?.last_reason === FIXED_RULE_MANUAL_RECOVERY_REASON) {
+        await this.markManual(manager, current, attemptId, 'MANUAL_RULE_RECOVERY_REQUIRED');
+        return;
+      }
+      if (channel?.status === 'RECOVERING') {
+        const entity = await manager.findOneByOrFail(ChannelStateEntity, { projectId: task.projectId });
+        entity.status = 'ACTIVE'; entity.consecutiveFailures = 0; entity.lastReason = 'CONTROLLED_RECOVERY'; await manager.save(entity);
+      }
       await this.succeed(manager, current, attemptId);
     });
   }
@@ -189,12 +288,18 @@ export class AutomationService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async recordChannelFailure(manager: EntityManager, projectId: string, code: string): Promise<void> {
+    await manager.createQueryBuilder().insert().into(ChannelStateEntity).values({
+      id: randomUUID(), projectId, status: 'ACTIVE', consecutiveFailures: 0, probeAttempts: 0, lastReason: null,
+    }).orIgnore().execute();
+    const locked = await manager.query<Array<{ id: string; last_reason: string | null }>>(
+      'SELECT id,last_reason FROM channel_states WHERE project_id=$1 FOR UPDATE', [projectId]);
+    if (locked[0]?.last_reason === FIXED_RULE_MANUAL_RECOVERY_REASON) return;
     let channel = await manager.findOneBy(ChannelStateEntity, { projectId });
     if (!channel) channel = manager.create(ChannelStateEntity, { id: randomUUID(), projectId, status: 'ACTIVE', consecutiveFailures: 0, probeAttempts: 0, lastReason: null });
     channel.consecutiveFailures += 1; channel.lastReason = code;
     if (channel.status === 'ACTIVE' && channel.consecutiveFailures >= FAILURE_THRESHOLD) {
-      channel.status = 'AUTO_PAUSED';
-      await manager.createQueryBuilder().insert().into(AutomationTaskEntity).values({
+      channel.status = getEnvironment().upstreamMode === 'openai' ? 'MANUAL_HOLD' : 'AUTO_PAUSED';
+      if (channel.status === 'AUTO_PAUSED') await manager.createQueryBuilder().insert().into(AutomationTaskEntity).values({
         id: randomUUID(), projectId, gatewayRequestId: null, type: 'PROBE_UPSTREAM', status: 'PENDING', ruleId: 'AUT-005',
         operationKey: `probe:${projectId}:${channel.consecutiveFailures}`, payload: {}, attemptCount: 0, maxAttempts: 3,
         availableAt: new Date(Date.now() + 2_000), expiresAt: new Date(Date.now() + 2 * 60_000), leaseOwner: null, leaseExpiresAt: null, currentAttemptId: null, lastErrorCode: null,
@@ -206,11 +311,15 @@ export class AutomationService implements OnModuleInit, OnModuleDestroy {
   private async manual(taskId: string, attemptId: string, code: string): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
       const task = await this.owned(manager, taskId, attemptId);
-      const attempt = await manager.findOneByOrFail(AutomationAttemptEntity, { id: attemptId });
-      task.status = 'MANUAL_REQUIRED'; task.lastErrorCode = code; task.leaseOwner = null; task.leaseExpiresAt = null;
-      attempt.outcome = 'MANUAL_REQUIRED'; attempt.errorCode = code; attempt.finishedAt = new Date();
-      await manager.save([task, attempt]);
+      await this.markManual(manager, task, attemptId, code);
     });
+  }
+
+  private async markManual(manager: EntityManager, task: AutomationTaskEntity, attemptId: string, code: string): Promise<void> {
+    const attempt = await manager.findOneByOrFail(AutomationAttemptEntity, { id: attemptId });
+    task.status = 'MANUAL_REQUIRED'; task.lastErrorCode = code; task.leaseOwner = null; task.leaseExpiresAt = null;
+    attempt.outcome = 'MANUAL_REQUIRED'; attempt.errorCode = code; attempt.finishedAt = new Date();
+    await manager.save([task, attempt]);
   }
 
   private async owned(manager: EntityManager, taskId: string, attemptId: string): Promise<AutomationTaskEntity> {

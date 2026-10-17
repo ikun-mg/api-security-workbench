@@ -8,6 +8,8 @@ import { ProjectsModule } from './projects/projects.module.js';
 import { GatewayModule } from './gateway/gateway.module.js';
 import { AutomationModule } from './automation/automation.module.js';
 import { ObservabilityModule } from './observability/observability.module.js';
+import { OnlineRulesModule } from './online-rules/online-rules.module.js';
+import { ExperimentsModule } from './experiments/experiments.module.js';
 
 @Module({
   imports: [
@@ -23,6 +25,8 @@ import { ObservabilityModule } from './observability/observability.module.js';
     GatewayModule,
     AutomationModule,
     ObservabilityModule,
+    OnlineRulesModule,
+    ExperimentsModule,
   ],
 })
 export class AppModule {}

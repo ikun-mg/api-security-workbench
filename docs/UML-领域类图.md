@@ -44,6 +44,31 @@ classDiagram
     +CallStatus status
     +string upstreamResponseId
   }
+  class OnlineRuleEvent {
+    +UUID id
+    +string operationKey
+    +EventKind kind
+    +UUID gatewayRequestId optional
+    +UUID auditEventId optional
+    +int gatewayInflight
+    +datetime windowStart
+  }
+  class OnlineRuleWindow {
+    +UUID id
+    +string ruleVersion
+    +WindowStatus status
+    +string sourceHash
+  }
+  class OnlineRuleAction {
+    +UUID id
+    +string operationKey
+    +ActionType actionType
+    +UUID firstWindowId optional
+    +UUID secondWindowId optional
+    +string sourceHashes
+    +UUID actorUserId optional
+    +string evidenceReference optional
+  }
   class IdempotencyRecord {
     +string key
     +string requestDigest
@@ -82,6 +107,12 @@ classDiagram
     +submit()
     +getStatus()
   }
+  class OnlineRuleWorker {
+    +runOne()
+  }
+  class ChannelControlService {
+    +resume()
+  }
   class AutomationService {
     +claimTask()
     +reconcileCall()
@@ -97,20 +128,36 @@ classDiagram
   Project "1" --> "0..*" ProjectToken
   Project "1" --> "0..*" PolicyVersion
   Project "1" --> "0..*" GatewayRequest
+  Project "1" --> "0..*" OnlineRuleWindow
+  Project "1" --> "0..*" OnlineRuleAction
+  PolicyVersion "1" --> "0..*" OnlineRuleAction
+  OnlineRuleWindow "0..2" --> "0..1" OnlineRuleAction : pair_evidence
+  User "0..1" --> "0..*" OnlineRuleAction : human_recovery
   Project "1" --> "1" ChannelState
   GatewayRequest "1" --> "0..1" IdempotencyRecord
   GatewayRequest "1" --> "1..*" CallTransition
   GatewayRequest "1" --> "0..*" AutomationTask
+  GatewayRequest "0..1" --> "0..*" OnlineRuleEvent : admission_or_replay_source
+  AuditEvent "0..1" --> "0..1" OnlineRuleEvent : denial_audit_source
+  OnlineRuleWindow "1" --> "0..*" OnlineRuleEvent
   AutomationTask "1" --> "0..*" AutomationAttempt
   AutomationTask "1" --> "0..1" ManualDisposition
   Project "1" --> "0..*" AuditEvent
   GatewayService ..> GatewayRequest
   GatewayService ..> IdempotencyRecord
+  GatewayService ..> OnlineRuleEvent
+  GatewayService ..> AuditEvent : atomic_denial
+  OnlineRuleWorker ..> OnlineRuleWindow
+  OnlineRuleWorker ..> OnlineRuleAction : automatic_pause
+  OnlineRuleWorker ..> ChannelState : atomic_pause
+  OnlineRuleWorker ..> GatewayRequest
   AutomationService ..> AutomationTask
   AutomationService ..> ChannelState
+  ChannelControlService ..> ChannelState
+  ChannelControlService ..> OnlineRuleAction
   ManualDispositionService ..> ManualDisposition
 ```
 
 ## 说明
 
-该图是领域视角而非自动生成的完整 TypeScript API。字段只保留决定安全与一致性的部分；实际列、索引和检查约束以 `access.entities.ts` 及迁移为准。服务依赖实体不表示控制器可绕过 Guard、事务内重授权或项目锁。
+该图是领域视角而非自动生成的完整 TypeScript API。字段只保留决定安全与一致性的部分；实际列、索引和检查约束以 `access.entities.ts` 及迁移为准。第23轮观察实体仅在显式隔离模式验证，未提供在线告警、处置或 UI。服务依赖实体不表示控制器可绕过 Guard、事务内重授权或项目锁。

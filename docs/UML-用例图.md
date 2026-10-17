@@ -24,6 +24,7 @@ flowchart LR
     U7((自动核对、暂停与恢复))
     U8((处置 MANUAL_REQUIRED))
     U9((备份恢复与独立复现))
+    U10((查看在线观察窗口\n仅隔离候选))
   end
 
   admin --> U1
@@ -32,13 +33,16 @@ flowchart LR
   admin --> U5
   admin --> U6
   admin --> U8
+  admin --> U10
   owner --> U2
   owner --> U5
   owner --> U6
   owner --> U8
+  owner --> U10
   member --> U5
   auditor --> U5
   auditor --> U6
+  auditor --> U10
   client --> U4
   worker --> U7
   reviewer --> U9
@@ -49,10 +53,11 @@ flowchart LR
 ## 约束
 
 - `U2`、`U3`、`U6`、`U8` 的高风险操作需要服务端授权和适用的近期复验；
+- `U10` 仅复用项目安全读取权限；项目普通成员和非成员不能直接读取，服务端在一致快照内复核来源，且该视图不是在线告警；
 - 项目成员只能读取所属项目的允许视图，审计查看者无业务写权限；
 - Worker 只能执行已持久化且类型受限的任务；
 - 备份恢复、外部部署和最终验收仍受 WF-08/WF-09 人工门禁。
 
 ## 追踪
 
-对应 `REQ-F-001～027`、`REQ-A-001～012`、`REQ-S-001～012`，实现入口位于 `auth`、`projects`、`gateway`、`automation`、`observability` 模块。
+对应 `REQ-F-001～027`、`REQ-A-001～013`、`REQ-N-013`、`REQ-S-001～012`，实现入口位于 `auth`、`projects`、`gateway`、`automation`、`observability`、`online-rules` 模块。`U10` 为第26轮仅本地候选，不表示 REQ-A-013 全部完成。

@@ -1,0 +1,30 @@
+{
+  "evidence_id": "EVD-49-001",
+  "run_id": "08ff032a-a976-4c47-be43-555c0fd78d03",
+  "source": "TWO_INDEPENDENT_LOCAL_API_PROCESSES_SHARED_DISPOSABLE_POSTGRESQL",
+  "api_pids": [
+    43160,
+    21264
+  ],
+  "api_ports": [
+    3049,
+    3050
+  ],
+  "before_revoke_http_statuses": [
+    200,
+    200
+  ],
+  "revoked_role": "AUDITOR -> PROJECT_MEMBER",
+  "revocation_committed_at": "2026-10-17T12:08:40.488Z",
+  "after_revoke_http_statuses": [
+    404,
+    404
+  ],
+  "denial_audit_count": 2,
+  "audit_chain_valid": true,
+  "session_reused_without_relogin": true,
+  "database_source": "DISPOSABLE_POSTGRESQL",
+  "real_upstream_calls": 0,
+  "in_flight_semantics_tested": false,
+  "passed": true
+}

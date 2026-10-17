@@ -60,10 +60,10 @@ try {
     'docs/工程化自检与评分依据.md',
     'docs/需求追踪矩阵.md',
     'docs/负向场景验证矩阵.md',
-    'docs/双项目统一开发与交叉评价标准.md',
     'docs/备份恢复与独立复现.md',
     'docs/本地完成审计与外部门禁清单.md',
     'docs/UML图索引与一致性说明.md',
+    'docs/UML-固定规则判定活动图.md',
     'docs/workflow/README.md',
     'docs/workflow/阶段验收与独立交接.md',
     'scripts/acceptance-local.ps1',
@@ -131,12 +131,12 @@ try {
       [void]$pngReferences.Add([Uri]::UnescapeDataString($match.Groups[1].Value))
     }
   }
-  Assert-True ($umlDocs.Count -eq 9) "Expected 9 UML documents, got $($umlDocs.Count)"
-  Assert-True ($mermaidBlocks -eq 12) "Expected 12 Mermaid blocks, got $mermaidBlocks"
-  Assert-True ($umlSvgs.Count -eq 12) "Expected 12 rendered UML SVGs, got $($umlSvgs.Count)"
-  Assert-True ($umlPngs.Count -eq 12) "Expected 12 UML PNG previews, got $($umlPngs.Count)"
-  Assert-True ($svgReferences.Count -eq 12) "Expected 12 distinct UML SVG references, got $($svgReferences.Count)"
-  Assert-True ($pngReferences.Count -eq 12) "Expected 12 distinct embedded UML PNG previews, got $($pngReferences.Count)"
+  Assert-True ($umlDocs.Count -eq 11) "Expected 11 UML documents, got $($umlDocs.Count)"
+  Assert-True ($mermaidBlocks -eq 14) "Expected 14 Mermaid blocks, got $mermaidBlocks"
+  Assert-True ($umlSvgs.Count -eq $mermaidBlocks) "Expected $mermaidBlocks rendered UML SVGs, got $($umlSvgs.Count)"
+  Assert-True ($umlPngs.Count -eq $mermaidBlocks) "Expected $mermaidBlocks UML PNG previews, got $($umlPngs.Count)"
+  Assert-True ($svgReferences.Count -eq $mermaidBlocks) "Expected $mermaidBlocks distinct UML SVG references, got $($svgReferences.Count)"
+  Assert-True ($pngReferences.Count -eq $mermaidBlocks) "Expected $mermaidBlocks distinct embedded UML PNG previews, got $($pngReferences.Count)"
   $unreferencedSvgs = @($umlSvgs.Name | Where-Object { $_ -notin $svgReferences })
   Assert-True ($unreferencedSvgs.Count -eq 0) "Unreferenced UML SVGs: $($unreferencedSvgs -join ', ')"
   $unreferencedPngs = @($umlPngs.Name | Where-Object { $_ -notin $pngReferences })

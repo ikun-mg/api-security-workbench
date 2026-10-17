@@ -1,7 +1,7 @@
 import { HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { randomUUID } from 'node:crypto';
-import { DataSource, EntityManager, In, MoreThan, MoreThanOrEqual, Repository } from 'typeorm';
+import { DataSource, EntityManager, In, IsNull, MoreThan, MoreThanOrEqual, Repository } from 'typeorm';
 import {
   CallTransitionEntity,
   AuditEventEntity,
@@ -12,12 +12,16 @@ import {
   ProjectEntity,
   ProjectTokenEntity,
   UpstreamServiceEntity,
+  UpstreamCredentialEntity,
 } from '../access/access.entities.js';
 import { getEnvironment } from '../config/environment.js';
 import type { ProjectTokenContext } from '../projects/project-token.context.js';
 import type { GatewayResponseDto } from './gateway.dto.js';
 import { assertGatewayTransition, canonicalRequestDigest } from './gateway.state.js';
 import { AutomationService } from '../automation/automation.service.js';
+import { decryptValue } from '../security/secrets.js';
+import { createOpenAITextResponse } from './openai-responses.adapter.js';
+import { appendAdmissionEvent, appendProjectDeniedEvent } from '../online-rules/online-rule-events.js';
 
 const IDEMPOTENCY_KEY = /^[A-Za-z0-9._:-]{1,128}$/;
 
@@ -46,12 +50,16 @@ export class GatewayService {
       throw coded(HttpStatus.BAD_REQUEST, 'REQUEST_INVALID', 'A valid Idempotency-Key is required');
     }
     const environment = getEnvironment();
-    if (environment.upstreamMode !== 'harness' || !environment.harnessBaseUrl) {
+    if (environment.upstreamMode === 'disabled' ||
+      (environment.upstreamMode === 'harness' && !environment.harnessBaseUrl) ||
+      (environment.upstreamMode === 'openai' && !environment.upstreamWf08Ref)) {
       await this.denied(context, entryRequestId, 'CHANNEL_PAUSED');
       throw coded(HttpStatus.SERVICE_UNAVAILABLE, 'CHANNEL_PAUSED', 'Gateway upstream is disabled');
     }
     const digest = canonicalRequestDigest(input);
-    let prepared: { request: GatewayRequestEntity; replay: boolean };
+    let prepared: { request: GatewayRequestEntity; replay: true } |
+      { request: GatewayRequestEntity; replay: false; credential?: { id: string; apiKey: string } };
+    let denialPolicy: { id: string; version: number } | undefined;
     try {
       prepared = await this.dataSource.transaction(async (manager) => {
       // Quotas are project-wide: every new key must count and reserve under the same lock.
@@ -81,6 +89,7 @@ export class GatewayService {
         }
         const request = await manager.findOneBy(GatewayRequestEntity, { id: existing.gatewayRequestId });
         if (!request) throw coded(HttpStatus.SERVICE_UNAVAILABLE, 'AUTHORITY_UNAVAILABLE', 'Authoritative request state is unavailable');
+        await appendAdmissionEvent(manager, request, entryRequestId, 'IDEMPOTENCY_REPLAY');
         return { request, replay: true as const };
       }
 
@@ -93,6 +102,7 @@ export class GatewayService {
         kind: 'OPENAI_RESPONSES',
         status: 'ACTIVE',
       });
+      if (policy) denialPolicy = { id: policy.id, version: policy.version };
       if (!policy || !upstream) {
         throw coded(HttpStatus.SERVICE_UNAVAILABLE, 'CHANNEL_PAUSED', 'Project channel is not configured');
       }
@@ -102,6 +112,25 @@ export class GatewayService {
       }
       if (input.input.length > policy.maxInputChars) {
         throw coded(HttpStatus.FORBIDDEN, 'POLICY_DENIED', 'Input exceeds the project policy');
+      }
+      let credential: { id: string; apiKey: string } | undefined;
+      if (environment.upstreamMode === 'openai') {
+        if (upstream.baseUrl !== 'https://api.openai.com/v1' || upstream.allowedModel !== input.model) {
+          throw coded(HttpStatus.SERVICE_UNAVAILABLE, 'CHANNEL_PAUSED', 'Upstream target or model is not approved');
+        }
+        const activeCredential = await manager.findOne(UpstreamCredentialEntity, {
+          where: { projectId: context.project.id, upstreamServiceId: upstream.id, supersededAt: IsNull() },
+          order: { createdAt: 'DESC' },
+        });
+        if (!activeCredential) throw coded(HttpStatus.SERVICE_UNAVAILABLE, 'CHANNEL_PAUSED', 'Project upstream credential is unavailable');
+        try {
+          credential = {
+            id: activeCredential.id,
+            apiKey: decryptValue(activeCredential, environment.credentialMasterKey),
+          };
+        } catch {
+          throw coded(HttpStatus.SERVICE_UNAVAILABLE, 'CHANNEL_PAUSED', 'Project upstream credential is unavailable');
+        }
       }
       const since = new Date(Date.now() - 60_000);
       const recent = await manager.count(GatewayRequestEntity, {
@@ -136,6 +165,7 @@ export class GatewayService {
         errorCode: null,
       });
       await manager.save(request);
+      await appendAdmissionEvent(manager, request, entryRequestId, 'ADMITTED', active + 1);
       await manager.save(
         manager.create(IdempotencyRecordEntity, {
           id: randomUUID(), projectId: context.project.id, key: idempotencyKey,
@@ -147,17 +177,47 @@ export class GatewayService {
         this.transition(manager, request, 'RECEIVED', 'READY_TO_SEND', 1, { policy_version: policy.version }),
         this.transition(manager, request, 'READY_TO_SEND', 'SENDING', 2, { instance_id: environment.instanceId }),
       ]);
-      return { request, replay: false as const };
+      return { request, replay: false as const, credential };
       });
     } catch (error) {
       if (error instanceof HttpException) {
-        await this.denied(context, entryRequestId, exceptionCode(error));
+        await this.denied(context, entryRequestId, exceptionCode(error), denialPolicy);
       }
       throw error;
     }
 
     if (prepared.replay) return this.format(prepared.request, true);
 
+    if (environment.upstreamMode === 'openai') {
+      if (!prepared.credential) {
+        const failed = await this.finalize(prepared.request.id, 'CONFIRMED_NOT_EXECUTED', { errorCode: 'UPSTREAM_CREDENTIAL_UNAVAILABLE' });
+        return this.format(failed, false);
+      }
+      let outcome: Awaited<ReturnType<typeof createOpenAITextResponse>>;
+      try {
+        outcome = await createOpenAITextResponse({
+          model: input.model, input: input.input, maxOutputTokens: input.max_output_tokens,
+        }, prepared.credential.apiKey, fetch);
+      } catch {
+        const unknown = await this.finalize(prepared.request.id, 'EXECUTION_UNKNOWN', {
+          errorCode: 'UPSTREAM_RESULT_UNKNOWN', upstreamResponseId: null,
+        }, { kind: 'OPENAI_RESPONSES', credentialId: prepared.credential.id });
+        return this.format(unknown, false);
+      }
+      if (outcome.kind === 'confirmed') {
+        const completed = await this.finalize(prepared.request.id, 'EXECUTION_CONFIRMED', {
+          upstreamResponseId: outcome.responseId, outputText: outcome.outputText, usage: outcome.usage,
+        });
+        return this.format(completed, false);
+      }
+      const unknown = await this.finalize(prepared.request.id, 'EXECUTION_UNKNOWN', {
+        errorCode: 'UPSTREAM_RESULT_UNKNOWN', upstreamResponseId: outcome.responseId,
+      }, { kind: 'OPENAI_RESPONSES', credentialId: prepared.credential.id });
+      return this.format(unknown, false);
+    }
+
+    const harnessBaseUrl = environment.harnessBaseUrl;
+    if (!harnessBaseUrl) throw coded(HttpStatus.SERVICE_UNAVAILABLE, 'CHANNEL_PAUSED', 'Harness target is unavailable');
     let trustedResponseId: string | null = null;
     const upstreamAbort = new AbortController();
     let upstreamTimeout: ReturnType<typeof setTimeout> | undefined;
@@ -168,7 +228,7 @@ export class GatewayService {
       }, 5_000);
     });
     try {
-      const response = await Promise.race([fetch(`${environment.harnessBaseUrl.replace(/\/$/, '')}/v1/responses`, {
+      const response = await Promise.race([fetch(`${harnessBaseUrl.replace(/\/$/, '')}/v1/responses`, {
         method: 'POST',
         redirect: 'error',
         signal: upstreamAbort.signal,
@@ -216,6 +276,7 @@ export class GatewayService {
     id: string,
     state: Extract<GatewayState, 'EXECUTION_CONFIRMED' | 'EXECUTION_UNKNOWN' | 'CONFIRMED_NOT_EXECUTED'>,
     values: Partial<GatewayRequestEntity>,
+    source?: { kind: 'OPENAI_RESPONSES'; credentialId: string },
   ): Promise<GatewayRequestEntity> {
     return this.dataSource.transaction(async (manager) => {
       const request = await manager.findOneBy(GatewayRequestEntity, { id });
@@ -226,7 +287,7 @@ export class GatewayService {
       if (update.affected !== 1) throw coded(HttpStatus.SERVICE_UNAVAILABLE, 'AUTHORITY_UNAVAILABLE', 'Gateway state changed concurrently');
       await manager.save(this.transition(manager, request, 'SENDING', state, 3, { error_code: values.errorCode ?? null }));
       if (state === 'EXECUTION_UNKNOWN') {
-        await this.automation.scheduleUnknown(manager, request, values.upstreamResponseId ?? null);
+        await this.automation.scheduleUnknown(manager, request, values.upstreamResponseId ?? null, source);
       }
       Object.assign(request, values, { state });
       return request;
@@ -265,12 +326,16 @@ export class GatewayService {
     return { httpStatus: HttpStatus.BAD_GATEWAY, payload: { ...base, code: request.errorCode ?? 'UPSTREAM_REJECTED' } };
   }
 
-  private async denied(context: ProjectTokenContext, requestId: string, code: string): Promise<void> {
-    await this.auditEvents.save(this.auditEvents.create({
-      id: randomUUID(), projectId: context.project.id, actorUserId: null, requestId,
-      action: 'GATEWAY_REQUEST', outcome: 'DENIED', resourceType: 'PROJECT_TOKEN',
-      resourceId: context.token.id, metadata: { code },
-    }));
+  private async denied(context: ProjectTokenContext, requestId: string, code: string,
+    policy?: { id: string; version: number }): Promise<void> {
+    await this.dataSource.transaction(async (manager) => {
+      const audit = await manager.save(this.auditEvents.create({
+        id: randomUUID(), projectId: context.project.id, actorUserId: null, requestId,
+        action: 'GATEWAY_REQUEST', outcome: 'DENIED', resourceType: 'PROJECT_TOKEN',
+        resourceId: context.token.id, metadata: { code },
+      }));
+      if (policy) await appendProjectDeniedEvent(manager, audit, policy);
+    });
   }
 }
 

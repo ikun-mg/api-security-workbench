@@ -1,0 +1,32 @@
+{
+  "evidence_id": "EVD-43-001",
+  "scope": "FIXED_RULE_DEVELOPMENT_ONLY",
+  "status": "REVEALED_DEVELOPMENT_DATA",
+  "mode": "validate-moderate",
+  "run_id": "soft-validation-moderate-dev-2026-10-17T10-59-41-421Z-2fbee35e",
+  "summary_sha256": "4a30eb4590cac66c2a709fab7fb5eb3d6df59e652314dfcd561e13888a4fe1a2",
+  "freeze_sha256": "665f2162456895a2af006af76b4e9ae9bd94546ad170b0430fdf861a7758ed20",
+  "datasets": 20,
+  "streams_per_dataset": 40,
+  "methods": ["rule"],
+  "predictions_committed_before_reveal": true,
+  "input_hashes_verified": true,
+  "pareto_frontier": ["v3_baseline", "growth_moderate"],
+  "seed_direction_counts": {
+    "recall_improved": 15,
+    "false_positive_rate_increased": 14,
+    "precision_improved": 9,
+    "event_recall_improved": 15,
+    "median_delay_increased": 8
+  },
+  "candidates": [
+    { "id": "v3_baseline", "growth_count_ratio": 1.4, "growth_tokens_ratio": 1.25, "tp": 7621, "fp": 1550, "tn": 26351, "fn": 2878, "recall": 0.7259, "false_positive_rate": 0.0556, "precision": 0.8310, "event_recall": 0.8875, "detected_events": 426, "anomalous_events": 480, "median_detection_delay_windows": 2, "slow_growth_tp": 1266, "slow_growth_fn": 2198, "slow_growth_events_detected": 106, "legitimate_batch_fp": 1550 },
+    { "id": "growth_moderate", "growth_count_ratio": 1.3, "growth_tokens_ratio": 1.2, "tp": 8001, "fp": 1660, "tn": 26241, "fn": 2498, "recall": 0.7621, "false_positive_rate": 0.0595, "precision": 0.8282, "event_recall": 0.9542, "detected_events": 458, "anomalous_events": 480, "median_detection_delay_windows": 2, "slow_growth_tp": 1646, "slow_growth_fn": 1818, "slow_growth_events_detected": 138, "legitimate_batch_fp": 1660 }
+  ],
+  "scenario_counts_unchanged": {
+    "rule_violation": { "tp": 3527, "detected_events": 160, "anomalous_events": 160 },
+    "retry_outage": { "tp": 2828, "detected_events": 160, "anomalous_events": 160 }
+  },
+  "tests": { "optimization": "4/4", "core_temporal_episode_pipeline_optimization": "66/66", "lifecycle": "NOT_RUN" },
+  "limitations": ["synthetic and revealed development data", "not independent human-managed validation", "not statistical significance", "not actual gateway or real API evidence", "does not change formal v3 or online policy"]
+}

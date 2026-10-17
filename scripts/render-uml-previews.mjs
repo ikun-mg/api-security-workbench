@@ -15,15 +15,22 @@ const diagrams = {
   '系统架构部署图': 'deployment',
   '用例图': 'use-case',
   '自动化处置活动图': 'automation-activity',
+  '在线观察窗口活动图': 'online-observer-activity',
+  '固定规则判定活动图': 'fixed-rule-activity',
   '自动任务状态机图': 'automation-task-state',
   '组件图': 'component',
   ER图: 'er',
 };
+const requestedPreview = process.argv[2];
+if (process.argv.length > 3 || (requestedPreview && !Object.values(diagrams).includes(requestedPreview))) {
+  throw new Error('Usage: node scripts/render-uml-previews.mjs [preview-name]');
+}
 
 await mkdir(diagramDirectory, { recursive: true });
 const browser = await chromium.launch({ channel: 'msedge', headless: true });
 try {
   for (const [source, preview] of Object.entries(diagrams)) {
+    if (requestedPreview && requestedPreview !== preview) continue;
     const svgPath = path.join(diagramDirectory, `${source}.svg`);
     const svg = await readFile(svgPath, 'utf8');
     const viewBox = svg.match(/\bviewBox="[^"]*?\s([\d.]+)\s([\d.]+)"/);

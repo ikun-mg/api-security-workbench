@@ -37,3 +37,6 @@ Thumbs.db
 # Local evidence that has not been reviewed
 screenshots/_local/
 docs/evidence/_local/
+
+# Generated synthetic experiment reports; private labels and seeds stay under reports/.
+apps/web/public/experiments/*.json

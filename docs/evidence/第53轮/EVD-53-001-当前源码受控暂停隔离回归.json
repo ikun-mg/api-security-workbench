@@ -1,0 +1,36 @@
+{
+  "evidence_id": "EVD-53-001",
+  "run_id": "3fa5286f-00df-43e3-ab14-0e4bde4005cf",
+  "source": "CURRENT_WORKTREE_SOURCE_LOCAL_CONTROLLED_HARNESS_AND_DISPOSABLE_POSTGRESQL",
+  "api_processes": 2,
+  "independent_api_ports": [3048, 3049],
+  "api_ready_before_and_during_pause": true,
+  "pre_pause_calls": [200, 200],
+  "pre_pause_harness_records": [1, 1],
+  "projects": 2,
+  "assessed_windows": 4,
+  "matching_windows": 4,
+  "live_open_observation_windows": 1,
+  "worker_evaluation_processes": 4,
+  "concurrent_action_workers": 2,
+  "barrier_arrivals": 2,
+  "allowlisted_channel": "AUTO_PAUSED",
+  "allowlisted_action_rows": 1,
+  "allowlisted_pause_audits": 1,
+  "unlisted_channel": "ACTIVE",
+  "unlisted_action_rows": 0,
+  "unlisted_pause_audits": 0,
+  "authority_outage_calls": [
+    { "status": 503, "code": "AUTHORITY_UNAVAILABLE" },
+    { "status": 503, "code": "AUTHORITY_UNAVAILABLE" }
+  ],
+  "post_pause_calls": [
+    { "status": 503, "code": "CHANNEL_PAUSED" },
+    { "status": 503, "code": "CHANNEL_PAUSED" }
+  ],
+  "post_pause_harness_records": [0, 0],
+  "gateway_request_rows": 22,
+  "automation_tasks": 0,
+  "audit_chain_valid": true,
+  "passed": true
+}

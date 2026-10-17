@@ -10,6 +10,7 @@ afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 function harness(rate: number, concurrency: number) {
   const rows: GatewayRequestEntity[] = [];
   const bindings: IdempotencyRecordEntity[] = [];
+  const deniedAudits: object[] = [];
   const locks = new Map<string, Promise<void>>();
   const input = { model: 'gpt-4.1-mini-2025-04-14', input: 'test text', max_output_tokens: 32 };
   const db = {
@@ -44,6 +45,7 @@ function harness(rate: number, concurrency: number) {
         async save(value: unknown) {
           if (value instanceof GatewayRequestEntity) rows.push(value);
           if (value instanceof IdempotencyRecordEntity) bindings.push(value);
+          if (value instanceof AuditEventEntity) deniedAudits.push(value);
           return value;
         },
         createQueryBuilder() {
@@ -63,13 +65,13 @@ function harness(rate: number, concurrency: number) {
       try { return await work(manager); } finally { release(); }
     },
   } as unknown as DataSource;
-  const audit = { create: (v: object) => v, save: vi.fn().mockResolvedValue({}) } as unknown as Repository<AuditEventEntity>;
+  const audit = { create: (v: object) => Object.assign(new AuditEventEntity(), v), save: vi.fn().mockResolvedValue({}) } as unknown as Repository<AuditEventEntity>;
   const automation = { assertChannelActive: async () => undefined, scheduleUnknown: async () => undefined };
   const services = [0, 1].map(() => new GatewayService(
     {} as Repository<GatewayRequestEntity>, audit, db, automation as never,
   ));
   const context = { project: { id: 'project-a' }, token: { id: 'token-a' } } as ProjectTokenContext;
-  return { services, context, input, rows, bindings, audit };
+  return { services, context, input, rows, bindings, deniedAudits, audit };
 }
 
 describe('project quota admission across different idempotency keys', () => {
@@ -93,7 +95,7 @@ describe('project quota admission across different idempotency keys', () => {
       // Observe rejections immediately so this regression never creates unhandled promise rejections.
       const settled = Promise.allSettled(calls);
       try {
-        await vi.waitFor(() => expect(upstream.mock.calls.length + vi.mocked(f.audit.save).mock.calls.length).toBe(12));
+        await vi.waitFor(() => expect(upstream.mock.calls.length + f.deniedAudits.length).toBe(12));
         expect(upstream).toHaveBeenCalledTimes(1);
       } finally { complete(); await settled; }
       const outcomes = await settled;

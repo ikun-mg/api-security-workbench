@@ -43,3 +43,5 @@ flowchart TB
 ## 当前证据状态
 
 本图是课程验收目标拓扑，不是已部署环境的证明。本地 Compose 已实现两个 API、两个 Worker、Nginx、PostgreSQL 和 Harness 的多进程替代拓扑；它不能代替上图的三物理节点验证。机器地址、防火墙、TLS、时间同步、生产秘密和加密备份仍待 WF-08 授权与外部环境。当前 `REQ-N-002` 状态为“阻塞”，不得标记为已实现或已完成。
+
+本图仍仅表示未验证的课程三物理节点目标拓扑。本地 Compose 替代拓扑由两个API、两个Worker、Nginx/Web、Harness与共享PostgreSQL构成；仓库默认Harness-only配置经ADR-034/CHG-056将`authority`和后端`edge`设为internal，`ingress`为普通网络，仅Web/Nginx同时接edge与ingress并loopback发布3000/3001/8080。API/Worker/Harness无普通网络路由；Web仍有出站能力。第40轮EVD-40-001和第51轮EVD-51-001对应的现运行容器/网络仍是旧声明，未因文件编辑而切换；实际运行态出站隔离保持未验证。PostgreSQL 18卷目标路径迁移未审查，故禁止据此重建当前主栈；本地配置不证明运行态或三物理节点安全。

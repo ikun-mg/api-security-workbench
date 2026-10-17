@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
+import ProjectManagement from './components/ProjectManagement.vue';
+import RuleEvaluation from './components/RuleEvaluation.vue';
+import OnlineRuleWindows from './components/OnlineRuleWindows.vue';
 
 type Project = { id: string; name: string; slug: string; status: string };
 type Call = { id: string; request_id: string; state: string; model: string; error_code: string | null; created_at: string };
@@ -43,6 +46,7 @@ class ApiError extends Error {
 }
 
 const selectedProject = computed(() => projects.value.find(project => project.id === selectedProjectId.value));
+const selectedProjectRole = computed(() => identity.value?.memberships?.find(item => item.project_id === selectedProjectId.value)?.role ?? null);
 const canManageTasks = computed(() => identity.value?.system_role === 'SYSTEM_ADMIN' ||
   identity.value?.memberships?.some(item => item.project_id === selectedProjectId.value && item.role === 'PROJECT_OWNER'));
 
@@ -112,22 +116,35 @@ async function confirmEnrollment(): Promise<void> {
   loading.value = true;
   error.value = '';
   try {
+    const previouslySelectedProjectId = selectedProjectId.value;
     await request('/auth/mfa/confirm', { method: 'POST', body: JSON.stringify({ code: enrollmentCode.value }) });
     mfaEnrollment.value = null;
     enrollmentCode.value = '';
+    identity.value = await request<Identity>('/auth/me');
     projects.value = await request<Project[]>('/projects');
-    selectedProjectId.value = projects.value[0]?.id ?? '';
+    selectedProjectId.value = projects.value.find(project => project.id === previouslySelectedProjectId)?.id ?? projects.value[0]?.id ?? '';
     if (selectedProjectId.value) await loadWorkspace();
   } catch (caught) { error.value = caught instanceof Error ? caught.message : 'MFA 确认失败'; }
   finally { loading.value = false; }
 }
 
+async function startEnrollment(): Promise<void> {
+  error.value = '';
+  try { mfaEnrollment.value = await request<{ secret: string; otpauth_uri: string }>('/auth/mfa/enroll', { method: 'POST' }); }
+  catch (caught) { error.value = caught instanceof Error ? caught.message : 'MFA 设置失败'; }
+}
+
 async function loadWorkspace(): Promise<void> {
   if (!selectedProjectId.value) return;
+  const projectId = selectedProjectId.value;
   loading.value = true;
   error.value = '';
   selectedCall.value = null;
-  const base = `/projects/${selectedProjectId.value}`;
+  overview.value = null;
+  calls.value = [];
+  tasks.value = [];
+  nodes.value = [];
+  const base = `/projects/${projectId}`;
   try {
     const [overviewResult, callsResult, tasksResult, nodesResult] = await Promise.all([
       request<Overview>(`${base}/observability/overview`),
@@ -138,13 +155,38 @@ async function loadWorkspace(): Promise<void> {
       }),
       request<{ items: NodeRow[] }>(`${base}/nodes`),
     ]);
+    if (selectedProjectId.value !== projectId) return;
     overview.value = overviewResult;
     calls.value = callsResult.items;
     tasksAvailable.value = tasksResult !== null;
     tasks.value = tasksResult?.items ?? [];
     nodes.value = nodesResult.items;
-  } catch (caught) { error.value = caught instanceof Error ? caught.message : '证据数据加载失败'; }
-  finally { loading.value = false; }
+  } catch (caught) { if (selectedProjectId.value === projectId) error.value = caught instanceof Error ? caught.message : '证据数据加载失败'; }
+  finally { if (selectedProjectId.value === projectId) loading.value = false; }
+}
+
+async function refreshIdentityAndProjects(preferredProjectId?: string): Promise<void> {
+  try {
+    identity.value = await request<Identity>('/auth/me');
+    projects.value = await request<Project[]>('/projects');
+    selectedProjectId.value = projects.value.find(project => project.id === preferredProjectId)?.id ??
+      projects.value.find(project => project.id === selectedProjectId.value)?.id ?? projects.value[0]?.id ?? '';
+    if (selectedProjectId.value) await loadWorkspace();
+    else { overview.value = null; calls.value = []; tasks.value = []; nodes.value = []; }
+  } catch (caught) { error.value = caught instanceof Error ? caught.message : '项目刷新失败'; }
+}
+
+function expireSession(): void {
+  token.value = '';
+  identity.value = null;
+  projects.value = [];
+  selectedProjectId.value = '';
+  overview.value = null;
+  calls.value = [];
+  tasks.value = [];
+  nodes.value = [];
+  selectedCall.value = null;
+  error.value = '会话已失效，请重新登录';
 }
 
 async function showCall(requestId: string): Promise<void> {
@@ -204,7 +246,7 @@ onMounted(checkApi);
     </section>
 
     <section v-else-if="mfaEnrollment" class="login panel">
-      <div><h2>管理员安全初始化</h2><p>系统管理员必须先启用 MFA。请将密钥导入验证器，确认成功后密钥将不再显示。</p></div>
+      <div><h2>{{ identity?.system_role === 'SYSTEM_ADMIN' ? '管理员安全初始化' : 'MFA 安全设置' }}</h2><p>请将一次性密钥导入验证器，确认成功后密钥将不再显示。项目管理的近期复验需要 MFA。</p></div>
       <form @submit.prevent="confirmEnrollment">
         <label>一次性密钥<input :value="mfaEnrollment.secret" readonly autocomplete="off"></label>
         <label>动态验证码<input v-model="enrollmentCode" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label>
@@ -218,6 +260,29 @@ onMounted(checkApi);
         <div class="actions"><button type="button" @click="loadWorkspace">刷新</button><button type="button" @click="exportEvidence('json')">导出 JSON</button><button type="button" @click="exportEvidence('csv')">导出 CSV</button><button type="button" class="quiet" @click="signOut">退出</button></div>
       </nav>
 
+      <ProjectManagement
+        :session-token="token"
+        :project-id="selectedProjectId"
+        :project="selectedProject ?? null"
+        :system-role="identity?.system_role ?? 'NONE'"
+        :project-role="selectedProjectRole"
+        :mfa-enabled="identity?.mfa_enabled ?? false"
+        @projects-changed="refreshIdentityAndProjects"
+        @identity-changed="refreshIdentityAndProjects()"
+        @enroll-mfa="startEnrollment"
+        @session-expired="expireSession"
+      />
+
+      <RuleEvaluation :session-token="token" :can-run-development-search="identity?.system_role === 'SYSTEM_ADMIN'" />
+
+      <OnlineRuleWindows
+        :session-token="token"
+        :project-id="selectedProjectId"
+        :system-role="identity?.system_role ?? 'NONE'"
+        :project-role="selectedProjectRole"
+        @session-expired="expireSession"
+      />
+
       <p v-if="error" role="alert" class="error">{{ error }}</p>
       <p v-if="loading" role="status" class="loading">正在读取权威记录…</p>
       <p v-if="!selectedProjectId" class="empty panel">当前账号没有可访问的项目。</p>
@@ -228,6 +293,14 @@ onMounted(checkApi);
           <div><span class="label">权威数据</span><strong>{{ overview.data_scope.authority }}</strong></div>
           <div><span class="label">上游证据</span><strong>{{ overview.data_scope.upstream }}</strong></div>
           <div><span class="label">更新时间</span><strong>{{ new Date(overview.updated_at).toLocaleString('zh-CN') }}</strong></div>
+        </section>
+
+        <section class="scope-note" aria-label="证据范围说明">
+          <span class="scope-icon" aria-hidden="true">✓</span>
+          <div>
+            <strong>证据范围清晰可追溯</strong>
+            <p>本页数据来自 {{ overview.data_scope.authority }}；当前上游证据为 {{ overview.data_scope.upstream }}。每条调用可继续下钻到状态转换、自动任务和审计记录。</p>
+          </div>
         </section>
 
         <section class="metrics" aria-label="项目指标">

@@ -44,11 +44,10 @@ services:
       LOGIN_BLOCK_SECONDS: 300
       UPSTREAM_MODE: harness
       HARNESS_BASE_URL: http://harness:4100
+      FIXED_RULE_SEARCH_ENABLED: "true"
     depends_on:
       postgres:
         condition: service_healthy
-    ports:
-      - "127.0.0.1:3000:3000"
     networks: [authority, edge]
 
   worker:
@@ -58,6 +57,7 @@ services:
     environment:
       <<: *api-environment
       APP_ROLE: worker
+      FIXED_RULE_SEARCH_ENABLED: "false"
       APP_INSTANCE_ID: compose-worker-1
     depends_on:
       postgres:
@@ -72,6 +72,7 @@ services:
     environment:
       <<: *api-environment
       APP_ROLE: worker
+      FIXED_RULE_SEARCH_ENABLED: "false"
       APP_INSTANCE_ID: compose-worker-2
     depends_on:
       postgres:
@@ -85,11 +86,10 @@ services:
       <<: *api-environment
       APP_ROLE: api
       APP_INSTANCE_ID: compose-api-2
+      FIXED_RULE_SEARCH_ENABLED: "true"
     depends_on:
       postgres:
         condition: service_healthy
-    ports:
-      - "127.0.0.1:3001:3000"
     networks: [authority, edge]
 
   migrate:
@@ -100,6 +100,7 @@ services:
       <<: *api-environment
       APP_ROLE: api
       APP_INSTANCE_ID: compose-migrate
+      FIXED_RULE_SEARCH_ENABLED: "false"
     depends_on:
       postgres:
         condition: service_healthy
@@ -121,8 +122,10 @@ services:
       dockerfile: apps/web/Dockerfile
     depends_on: [api]
     ports:
+      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:3001:3001"
       - "127.0.0.1:8080:8080"
-    networks: [edge]
+    networks: [edge, ingress]
 
 volumes:
   gateway-postgres:
@@ -131,3 +134,5 @@ networks:
   authority:
     internal: true
   edge:
+    internal: true
+  ingress: {}

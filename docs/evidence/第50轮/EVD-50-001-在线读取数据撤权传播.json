@@ -1,0 +1,40 @@
+{
+  "evidence_id": "EVD-50-001",
+  "run_id": "7c25dc21-16b9-49e6-baff-07a53de3af57",
+  "source": "TWO_INDEPENDENT_LOCAL_API_PROCESSES_REAL_HTTP_DISPOSABLE_POSTGRESQL",
+  "api_pids": [
+    10832,
+    29312
+  ],
+  "api_ports": [
+    3051,
+    3052
+  ],
+  "protected_window_id": "3da76de4-951a-472b-a982-f3c14853048d",
+  "allowed_http_statuses": [
+    200,
+    200
+  ],
+  "allowed_window_counts": [
+    1,
+    1
+  ],
+  "allowed_window_summary_counts": [
+    1,
+    1
+  ],
+  "revoked_role": "AUDITOR -> PROJECT_MEMBER",
+  "revocation_committed_at": "2026-10-17T12:13:28.770Z",
+  "denied_http_statuses": [
+    404,
+    404
+  ],
+  "denied_responses_exclude_window_and_summary": true,
+  "denial_audit_count": 2,
+  "audit_chain_valid": true,
+  "same_session_reused": true,
+  "upstream_mode": "disabled",
+  "real_upstream_calls": 0,
+  "in_flight_semantics_tested": false,
+  "passed": true
+}

@@ -8,7 +8,10 @@
   ],
   "scripts": {
     "build": "npm run build --workspaces --if-present",
-    "test": "npm run test --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present && npm run test:experiments",
+    "test:experiments": "node --test scripts/experiments/core.test.mjs scripts/experiments/temporal.test.mjs scripts/experiments/episode.test.mjs scripts/experiments/pipeline.test.mjs scripts/experiments/lifecycle.test.mjs scripts/experiments/optimization.test.mjs",
+    "experiment:demo": "node scripts/experiments/run.mjs demo",
+    "experiment:validate": "node scripts/experiments/run.mjs validate",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "dev:api": "npm run start:dev --workspace @secure-gateway/api",
     "dev:web": "npm run dev --workspace @secure-gateway/web",
@@ -22,9 +25,12 @@
   },
   "packageManager": "npm@11.19.1",
   "dependencies": {
-    "multer": "2.3.0"
+    "multer": "2.4.0"
   },
   "overrides": {
-    "multer": "$multer"
+    "multer": "$multer",
+    "brace-expansion": "2.1.7",
+    "proxy-addr": "2.0.8",
+    "source-map-js": "1.2.2"
   }
 }

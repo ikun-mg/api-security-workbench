@@ -1,0 +1,38 @@
+{
+  "evidence_id": "EVD-52-001",
+  "run_id": "41cb8423-2cc6-4c32-90c9-554014b369de",
+  "source": "DISPOSABLE_POSTGRESQL_MIGRATION_11_TO_15",
+  "applied_from_baseline": 11,
+  "applied_pending": [
+    "OnlineRuleObservation1760800000000",
+    "OnlineRuleHashRecheck1760900000000",
+    "OnlineRuleProjectDenials1761000000000",
+    "OnlineRuleActions1761100000000"
+  ],
+  "final_migration_count": 15,
+  "core_counts_before": {
+    "users": 1,
+    "projects": 1,
+    "gateway_requests": 0,
+    "audit_events": 1
+  },
+  "core_counts_after": {
+    "users": 1,
+    "projects": 1,
+    "gateway_requests": 0,
+    "audit_events": 1
+  },
+  "observation_tables_created": {
+    "events": true,
+    "windows": true,
+    "actions": true
+  },
+  "denial_source_constraints": {
+    "source_constraint": true,
+    "kind_constraint": true
+  },
+  "audit_chain_before_and_after_valid": true,
+  "real_upstream_calls": 0,
+  "main_compose_touched": false,
+  "passed": true
+}

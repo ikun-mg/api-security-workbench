@@ -18,7 +18,10 @@ export class HealthController {
   async ready() {
     const result = await this.healthService.ready();
     if (result.status !== 'ready') {
-      throw new ServiceUnavailableException(result);
+      throw new ServiceUnavailableException({
+        code: 'AUTHORITY_UNAVAILABLE',
+        message: 'Authority dependency is unavailable',
+      });
     }
     return result;
   }

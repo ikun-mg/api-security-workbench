@@ -81,6 +81,11 @@ export class ObservabilityService {
     return { items: tasks.map(task => publicTask(task, attempts.filter(attempt => attempt.taskId === task.id), dispositions.find(item => item.taskId === task.id))), limit, updated_at: new Date().toISOString(), source: 'REAL_POSTGRESQL' };
   }
 
+  /** Reuse the established project security-read boundary for online observation. */
+  async authorizeSecurityRead(context: AuthContext, projectId: string, requestId: string): Promise<void> {
+    await this.authorize(context, projectId, requestId, true);
+  }
+
   async nodes(context: AuthContext, projectId: string, requestId: string) {
     await this.authorize(context, projectId, requestId, false);
     return { items: await this.nodeRows(), updated_at: new Date().toISOString(), source: 'REAL_POSTGRESQL' };

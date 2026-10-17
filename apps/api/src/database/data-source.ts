@@ -11,6 +11,10 @@ import { ObservabilityFoundation1760400000000 } from './migrations/1760400000000
 import { AuditIntegrity1760500000000 } from './migrations/1760500000000-audit-integrity.js';
 import { AuthenticationProtection1760600000000 } from './migrations/1760600000000-authentication-protection.js';
 import { ManualDispositions1760700000000 } from './migrations/1760700000000-manual-dispositions.js';
+import { OnlineRuleObservation1760800000000 } from './migrations/1760800000000-online-rule-observation.js';
+import { OnlineRuleHashRecheck1760900000000 } from './migrations/1760900000000-online-rule-hash-recheck.js';
+import { OnlineRuleProjectDenials1761000000000 } from './migrations/1761000000000-online-rule-project-denials.js';
+import { OnlineRuleActions1761100000000 } from './migrations/1761100000000-online-rule-actions.js';
 import { ACCESS_ENTITIES } from '../access/access.entities.js';
 
 const databaseUrl =
@@ -37,6 +41,10 @@ const dataSource = new DataSource({
     AuditIntegrity1760500000000,
     AuthenticationProtection1760600000000,
     ManualDispositions1760700000000,
+    OnlineRuleObservation1760800000000,
+    OnlineRuleHashRecheck1760900000000,
+    OnlineRuleProjectDenials1761000000000,
+    OnlineRuleActions1761100000000,
   ],
 });
 

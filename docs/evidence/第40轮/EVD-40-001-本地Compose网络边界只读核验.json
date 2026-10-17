@@ -1,0 +1,100 @@
+{
+  "evidence_id": "EVD-40-001",
+  "classification": "REAL_LOCAL_RUNTIME_AND_CONFIG",
+  "observed_at_utc": "2026-10-17T10:19:01.7667199Z",
+  "compose_project": "api-security-control",
+  "repository_head": "a4c3596d71217507f5f1f084926ba7ad3fcfe178",
+  "hashes": {
+    "compose_sha256": "f137cf6badb4defcfef4bf3278f41d2ab177bdcc1f39c4d91fe774c64ca80ac5",
+    "nginx_sha256": "418c53de09de5b81c878ca89b747dd97d1905d938dc4333ac21282e38f7abcaf",
+    "audit_script_sha256": "d6cdcc5a020c22003791c776d181060bb0f40a76bdfde6b72b0a44e1212a9f1d"
+  },
+  "checks": {
+    "compose_loopback_bindings_only": true,
+    "compose_postgres_harness_worker_unpublished": true,
+    "compose_authority_internal": true,
+    "runtime_service_set_complete": true,
+    "runtime_authority_internal": true,
+    "edge_egress_restricted": false
+  },
+  "networks": [
+    {
+      "name": "api-security-control_authority",
+      "internal": true,
+      "driver": "bridge"
+    },
+    {
+      "name": "api-security-control_edge",
+      "internal": false,
+      "driver": "bridge"
+    }
+  ],
+  "runtime_services": [
+    {
+      "service": "api",
+      "networks": [
+        "api-security-control_authority",
+        "api-security-control_edge"
+      ],
+      "host_bindings": [
+        "127.0.0.1:3000->3000/tcp"
+      ]
+    },
+    {
+      "service": "api-secondary",
+      "networks": [
+        "api-security-control_authority",
+        "api-security-control_edge"
+      ],
+      "host_bindings": [
+        "127.0.0.1:3001->3000/tcp"
+      ]
+    },
+    {
+      "service": "harness",
+      "networks": [
+        "api-security-control_edge"
+      ],
+      "host_bindings": []
+    },
+    {
+      "service": "postgres",
+      "networks": [
+        "api-security-control_authority"
+      ],
+      "host_bindings": []
+    },
+    {
+      "service": "web",
+      "networks": [
+        "api-security-control_edge"
+      ],
+      "host_bindings": [
+        "127.0.0.1:8080->8080/tcp"
+      ]
+    },
+    {
+      "service": "worker",
+      "networks": [
+        "api-security-control_authority",
+        "api-security-control_edge"
+      ],
+      "host_bindings": []
+    },
+    {
+      "service": "worker-secondary",
+      "networks": [
+        "api-security-control_authority",
+        "api-security-control_edge"
+      ],
+      "host_bindings": []
+    }
+  ],
+  "findings": [
+    "edge egress is not restricted by Docker internal-network isolation; this is not evidence of production egress controls."
+  ],
+  "failures": [],
+  "limits": [
+    "Single local Docker host only; no physical nodes, production firewall, TLS boundary, cluster failover, or external-network test."
+  ]
+}

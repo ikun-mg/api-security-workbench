@@ -20,7 +20,10 @@ describe('HealthController', () => {
     const controller = new HealthController(new HealthService(dataSource as never));
     await expect(controller.ready()).rejects.toMatchObject({
       status: 503,
-      response: expect.objectContaining({ database: 'query_failed' }),
+      response: expect.objectContaining({
+        code: 'AUTHORITY_UNAVAILABLE',
+        message: 'Authority dependency is unavailable',
+      }),
     });
   });
 });

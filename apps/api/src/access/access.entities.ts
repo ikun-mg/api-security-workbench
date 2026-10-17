@@ -181,6 +181,61 @@ export class GatewayRequestEntity {
   @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' }) updatedAt!: Date;
 }
 
+export type OnlineRuleEventKind = 'ADMITTED' | 'IDEMPOTENCY_REPLAY' | 'PROJECT_DENIED';
+export type OnlineRuleWindowStatus = 'OPEN' | 'COMPLETE' | 'INSUFFICIENT_EVIDENCE' | 'LATE_REVISION';
+
+@Entity('online_rule_events')
+export class OnlineRuleEventEntity {
+  @PrimaryColumn('uuid') id!: string;
+  @Index({ unique: true }) @Column({ name: 'operation_key', type: 'varchar', length: 180 }) operationKey!: string;
+  @Index() @Column({ name: 'project_id', type: 'uuid' }) projectId!: string;
+    @Index() @Column({ name: 'gateway_request_id', type: 'uuid', nullable: true }) gatewayRequestId!: string | null;
+    @Index({ unique: true }) @Column({ name: 'audit_event_id', type: 'uuid', nullable: true }) auditEventId!: string | null;
+  @Column({ name: 'entry_request_id', type: 'varchar', length: 128 }) entryRequestId!: string;
+  @Column({ name: 'policy_version_id', type: 'uuid' }) policyVersionId!: string;
+  @Column({ name: 'policy_version', type: 'integer' }) policyVersion!: number;
+  @Column({ type: 'varchar', length: 32 }) kind!: OnlineRuleEventKind;
+  @Column({ name: 'gateway_inflight', type: 'integer', nullable: true }) gatewayInflight!: number | null;
+  @Column({ name: 'window_start', type: 'timestamptz', default: () => "date_trunc('minute', now())" }) windowStart!: Date;
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
+}
+
+@Entity('online_rule_windows')
+@Unique(['projectId', 'policyVersionId', 'windowStart', 'ruleVersion'])
+export class OnlineRuleWindowEntity {
+  @PrimaryColumn('uuid') id!: string;
+  @Index() @Column({ name: 'project_id', type: 'uuid' }) projectId!: string;
+  @Column({ name: 'policy_version_id', type: 'uuid' }) policyVersionId!: string;
+  @Column({ name: 'window_start', type: 'timestamptz' }) windowStart!: Date;
+  @Column({ name: 'rule_version', type: 'varchar', length: 64 }) ruleVersion!: 'online-observer-v0';
+  @Index() @Column({ type: 'varchar', length: 32, default: 'OPEN' }) status!: OnlineRuleWindowStatus;
+  @Column({ type: 'jsonb', default: () => "'{}'::jsonb" }) summary!: Record<string, unknown>;
+  @Column({ name: 'quality_codes', type: 'jsonb', default: () => "'[]'::jsonb" }) qualityCodes!: string[];
+  @Column({ name: 'source_hash', type: 'varchar', length: 64, nullable: true }) sourceHash!: string | null;
+  @Column({ name: 'assessed_at', type: 'timestamptz', nullable: true }) assessedAt!: Date | null;
+  @Column({ name: 'last_verified_at', type: 'timestamptz', nullable: true }) lastVerifiedAt!: Date | null;
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
+}
+
+@Entity('online_rule_actions')
+export class OnlineRuleActionEntity {
+  @PrimaryColumn('uuid') id!: string;
+  @Column({ name: 'operation_key', type: 'varchar', length: 200, unique: true }) operationKey!: string;
+  @Column({ name: 'project_id', type: 'uuid' }) projectId!: string;
+  @Column({ name: 'policy_version_id', type: 'uuid', nullable: true }) policyVersionId!: string | null;
+  @Column({ name: 'action_type', type: 'varchar', length: 32 }) actionType!: 'RULE_AUTO_PAUSE' | 'MANUAL_RESUME';
+  @Column({ type: 'varchar', length: 16 }) outcome!: 'APPLIED';
+  @Column({ name: 'first_window_id', type: 'uuid', nullable: true }) firstWindowId!: string | null;
+  @Column({ name: 'second_window_id', type: 'uuid', nullable: true }) secondWindowId!: string | null;
+  @Column({ name: 'first_source_hash', type: 'varchar', length: 64, nullable: true }) firstSourceHash!: string | null;
+  @Column({ name: 'second_source_hash', type: 'varchar', length: 64, nullable: true }) secondSourceHash!: string | null;
+  @Column({ name: 'actor_user_id', type: 'uuid', nullable: true }) actorUserId!: string | null;
+  @Column({ name: 'request_id', type: 'varchar', length: 128 }) requestId!: string;
+  @Column({ type: 'varchar', length: 500 }) reason!: string;
+  @Column({ name: 'evidence_reference', type: 'varchar', length: 160, nullable: true }) evidenceReference!: string | null;
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
+}
+
 @Entity('idempotency_records')
 @Unique(['projectId', 'key'])
 export class IdempotencyRecordEntity {
@@ -314,6 +369,9 @@ export const ACCESS_ENTITIES = [
   UpstreamProbeEntity,
   PolicyVersionEntity,
   GatewayRequestEntity,
+  OnlineRuleEventEntity,
+  OnlineRuleWindowEntity,
+  OnlineRuleActionEntity,
   IdempotencyRecordEntity,
   CallTransitionEntity,
   AutomationTaskEntity,

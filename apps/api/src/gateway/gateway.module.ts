@@ -7,6 +7,7 @@ import {
   IdempotencyRecordEntity,
   PolicyVersionEntity,
   UpstreamServiceEntity,
+  UpstreamCredentialEntity,
 } from '../access/access.entities.js';
 import { ProjectsModule } from '../projects/projects.module.js';
 import { GatewayController } from './gateway.controller.js';
@@ -24,6 +25,7 @@ import { AutomationModule } from '../automation/automation.module.js';
       AuditEventEntity,
       PolicyVersionEntity,
       UpstreamServiceEntity,
+      UpstreamCredentialEntity,
     ]),
   ],
   controllers: [GatewayController],

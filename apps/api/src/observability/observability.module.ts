@@ -18,5 +18,6 @@ import { ObservabilityService } from './observability.service.js';
   ])],
   controllers: [ObservabilityController],
   providers: [ObservabilityService, NodeHeartbeatService],
+  exports: [ObservabilityService],
 })
 export class ObservabilityModule {}

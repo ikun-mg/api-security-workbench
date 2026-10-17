@@ -31,7 +31,12 @@ describe('App evidence workbench', () => {
       if (url.endsWith('/auth/logout')) return response({ revoked: true });
       if (url.endsWith('/auth/reauth')) return response({ reauthenticated_until: '2026-09-09T12:00:00.000Z' });
       if (url.endsWith('/disposition')) { manualTask = false; return response({ decision: 'CANCEL', replay: false }); }
+      if (url.endsWith('/users')) return response([{ id: 'admin-user', email: 'admin@example.test', status: 'ACTIVE' }]);
       if (url.endsWith('/projects')) return response([{ id: projectId, name: '安全验证项目', slug: 'secure', status: 'ACTIVE' }]);
+      if (url.endsWith('/members')) return response([{ id: 'member-1', user_id: 'admin-user', role: 'PROJECT_OWNER' }]);
+      if (url.endsWith('/upstream')) return { ...response({}), ok: false, status: 404 };
+      if (url.endsWith('/tokens')) return response([]);
+      if (url.endsWith('/policies')) return response([]);
       if (url.includes('/observability/overview')) return response({ counts: { calls: 1, execution_unknown: 1, denied_events: 2, automation_tasks: 1, manual_required: 0 }, channel: { status: 'ACTIVE', consecutive_failures: 0, probe_attempts: 0 }, updated_at: '2026-09-06T00:00:00.000Z', data_scope: { authority: 'REAL_POSTGRESQL', upstream: 'SIMULATED_HARNESS', missing: [] } });
       if (url.includes('/automation-tasks')) return taskFailure
         ? { ...response({}), ok: false, status: taskFailure }
