@@ -1,0 +1,27 @@
+warning: in the working copy of 'AGENTS.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'README.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/evidence/证据索引.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/测试方案与测试用例.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/需求追踪矩阵.md', LF will be replaced by CRLF the next time Git touches it
+{
+  "baseline": "2e26b52",
+  "checks": [
+    "project_goal_unchanged",
+    "required_reading_and_rules_unchanged",
+    "outdated_current_claims_absent",
+    "controlled_scope_preserved",
+    "safe_entry_and_warning_order",
+    "historical_records_and_runtime_unchanged"
+  ],
+  "passed": 6,
+  "readme_chars": {
+    "before": 15632,
+    "after": 7063
+  },
+  "agents_chars": {
+    "before": 13904,
+    "after": 3795
+  },
+  "runtime_checked": false,
+  "independent_reproduction": false
+}
