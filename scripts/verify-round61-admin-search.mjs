@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
+import { createVerificationOutput } from './verification-output.mjs';
 
 const runId = randomUUID();
 const ownerLabel = 'codex-r61-admin-search';
@@ -22,6 +23,9 @@ let apiApp;
 let vite;
 let browser;
 const pageErrors = [];
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const output = createVerificationOutput(process.argv.slice(2), root, runId);
+let verificationResult;
 
 function docker(args) {
   return execFileSync('docker', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true }).trim();
@@ -58,9 +62,7 @@ async function seedUser(UserEntity, hashPassword, encryptValue, email, password,
 
 try {
   await Promise.all([dbPort, apiPort, webPort].map(assertPortFree));
-  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-  const screenshotPath = path.join(root, 'docs/evidence/第61轮/工作台管理员搜索结果.png');
-  mkdirSync(path.dirname(screenshotPath), { recursive: true });
+  const screenshotPath = output.screenshot;
   const databaseName = 'gateway_round61';
   const postgresImage = 'postgres:18.1-alpine';
   const imageAvailable = docker(['image', 'inspect', postgresImage, '--format', '{{.Id}}']);
@@ -193,7 +195,7 @@ try {
   await ordinaryPage.getByLabel('邮箱').fill(ordinaryEmail);
   await ordinaryPage.getByLabel('密码', { exact: true }).fill(ordinaryPassword);
   await ordinaryPage.getByRole('button', { name: '登录', exact: true }).click();
-  await ordinaryPage.getByRole('heading', { name: '固定规则 · 五类场景表现' }).waitFor();
+  await ordinaryPage.locator('#rule-evaluation-heading').waitFor();
   assert.equal(await ordinaryPage.getByTestId('run-development-search').count(), 0,
     'Non-administrator must not see the development search button');
 
@@ -209,7 +211,7 @@ try {
   assert.equal(denied.status, 403, 'Real API authorization must reject a non-administrator');
   assert.equal(pageErrors.length, 0);
 
-  console.log(JSON.stringify({
+  verificationResult = {
     verification_run_id: runId,
     search_run_id: result.run_id,
     authentication: 'REAL_API_PASSWORD_AND_TOTP',
@@ -225,11 +227,11 @@ try {
     forbidden_response_keys: 0,
     browser_page_errors: pageErrors.length,
     database: 'DISPOSABLE_POSTGRESQL',
-    screenshot: 'docs/evidence/第61轮/工作台管理员搜索结果.png',
+    screenshot: path.relative(root, output.screenshot).split(path.sep).join('/'),
     upstream_calls: 0,
     main_compose_touched: false,
     passed: true,
-  }));
+  };
 } finally {
   if (browser) await browser.close().catch(() => {});
   if (vite) await vite.close().catch(() => {});
@@ -241,4 +243,10 @@ try {
       if (label === ownerLabel) docker(['stop', '--time', '5', containerId]);
     } catch { /* Keep evidence truthful; an absent/terminal container needs no further action. */ }
   }
+}
+if (verificationResult) {
+  await waitUntilReady(() => docker(['ps', '-a', '-q', '--filter', `id=${containerId}`]) === '', 'Disposable PostgreSQL removal');
+  verificationResult.disposable_database_removed = true;
+  writeFileSync(output.result, JSON.stringify(verificationResult, null, 2) + '\n', { flag: 'wx' });
+  console.log(JSON.stringify(verificationResult));
 }

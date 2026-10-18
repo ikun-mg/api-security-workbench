@@ -1,0 +1,22 @@
+{
+  "verification_run_id": "57388d72-0cf7-446d-8f24-5ec5ded4dca7",
+  "search_run_id": "soft-optimization-dev-2026-10-18T06-58-39-877Z-3db3aeae",
+  "authentication": "REAL_API_PASSWORD_AND_TOTP",
+  "browser": "REAL_VITE_WEB_WITH_EDGE",
+  "api_guards": "REAL_USER_AUTH_AND_SYSTEM_ADMIN",
+  "admin_search_status": 200,
+  "admin_candidate_count": 4,
+  "categories_per_candidate": 5,
+  "rendered_summary_rows": 4,
+  "rendered_scenario_rows_after_expand": 20,
+  "ordinary_user_button_visible": false,
+  "ordinary_user_direct_api_status": 403,
+  "forbidden_response_keys": 0,
+  "browser_page_errors": 0,
+  "database": "DISPOSABLE_POSTGRESQL",
+  "screenshot": "docs/evidence/第71轮/MFA复测/管理员搜索.png",
+  "upstream_calls": 0,
+  "main_compose_touched": false,
+  "passed": true,
+  "disposable_database_removed": true
+}
