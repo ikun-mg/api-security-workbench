@@ -1,0 +1,48 @@
+{
+  "checked_at": "2026-10-18T06:42:46.405Z",
+  "rollback_image": "api-security-r70-web-rollback:7b6d0f8",
+  "old_web": {
+    "id": "f3ef8dce92d0b7cbccf8378bdbaa02aae7790ff2485594797e5d3494a0851280",
+    "image": "sha256:93572483dfac3b3e4c0bcd4699535f77d6edcfc9974c53ddd31a577eb57595b7"
+  },
+  "new_web": {
+    "id": "0a9fd9d68429c058a35a0b9a988b13b550eea7fe24d6cbe4a8573370535cc886",
+    "image": "sha256:8a6404c4583bbbf3b6681bc033f861beee6369ab3968f23c21794606c02aeb59"
+  },
+  "other_services": [
+    {
+      "name": "/api-security-control-worker-secondary-1",
+      "unchanged": true,
+      "container_id": "79df7c099e0c9d2834f24b3f6866b084783fad914cee0bc8682796d0e09b7d52"
+    },
+    {
+      "name": "/api-security-control-harness-1",
+      "unchanged": true,
+      "container_id": "d8438de43dacac7176780f991d85a9ef109272356562a41c9351a5805543712e"
+    },
+    {
+      "name": "/api-security-control-worker-1",
+      "unchanged": true,
+      "container_id": "b52d48c1ae68c1ceaf2daac68a441e0af9ba28e28455506dae349ae4cf37a953"
+    },
+    {
+      "name": "/api-security-control-api-secondary-1",
+      "unchanged": true,
+      "container_id": "f79c083f62d0e03b1a134116a1b21cbe1498b6a0006b8dbdb87b0b610596a7b6"
+    },
+    {
+      "name": "/api-security-control-api-1",
+      "unchanged": true,
+      "container_id": "77b0ba62281489aaf60d0d927328b74ccd70bbb583477bf4773b057710562d3d"
+    },
+    {
+      "name": "/api-security-control-postgres-1",
+      "unchanged": true,
+      "container_id": "88f58e1fc4ceafee9972fe643537a8e21f1b3c9d61b591be38501a0713b684b9"
+    }
+  ],
+  "web_ports_unchanged": true,
+  "web_network_names_unchanged": true,
+  "database_migration": false,
+  "real_upstream": false
+}

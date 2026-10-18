@@ -1,0 +1,23 @@
+{
+  "checked_at": "2026-10-18T06:42:26.918Z",
+  "origin": "http://127.0.0.1:8080",
+  "checks": [
+    "served_report_equals_original_public_aggregate",
+    "all_five_scenarios_both_versions_match_original_counts",
+    "real_svg_edge_click_and_outcome_toggle_linked",
+    "expandable_version_chart_and_percentage_point_deltas",
+    "manual_presentation_keyboard_navigation_and_escape",
+    "existing_four_sections_preserved",
+    "390px_no_overflow_keyboard_equivalent_controls_reduced_motion",
+    "404_removes_previous_studio_and_figures"
+  ],
+  "errors": [],
+  "external_requests": [],
+  "source": "REAL_BROWSER_PUBLIC_AGGREGATE_WITH_AUTH_API_UI_FIXTURES",
+  "run_id": "development_demo-2026-10-17T10-31-20-588Z-90c64848",
+  "dataset_sha256": "dc7d6d1f761efed170f1e3f25809a2bddb02bed46a082b00309a4be18debdd3e",
+  "real_auth": false,
+  "main_database_touched": false,
+  "real_upstream": false,
+  "physical_nodes": false
+}

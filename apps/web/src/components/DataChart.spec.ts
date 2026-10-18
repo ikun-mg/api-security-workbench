@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import DataChart from './DataChart.vue';
-const engine = vi.hoisted(() => ({ setOption: vi.fn(), resize: vi.fn(), dispose: vi.fn(), init: vi.fn() }));
+const engine = vi.hoisted(() => ({ setOption: vi.fn(), resize: vi.fn(), dispose: vi.fn(), init: vi.fn(), on: vi.fn() }));
 vi.mock('../visualization/echarts', () => ({ init: engine.init }));
 describe('chart lifecycle and accessibility', () => {
   let media: { matches: boolean; addEventListener: ReturnType<typeof vi.fn>; removeEventListener: ReturnType<typeof vi.fn> };
@@ -15,13 +15,22 @@ describe('chart lifecycle and accessibility', () => {
     engine.init.mockImplementation(() => engine);
   });
   afterEach(() => vi.unstubAllGlobals());
+  it('forwards only chart selection data and keeps listener attached once across updates', async () => {
+    const wrapper = mount(DataChart, { props: { label: '分流', option: {} } });
+    await flushPromises();
+    engine.on.mock.calls[0][1]({ dataType: 'edge', data: { outcome: 'fp' }, event: { native: 'not-forwarded' } });
+    expect(wrapper.emitted('select')?.[0]).toEqual([{ dataType: 'edge', data: { outcome: 'fp' } }]);
+    await wrapper.setProps({ option: { series: [] } });
+    expect(engine.on).toHaveBeenCalledTimes(1);
+    wrapper.unmount();
+  });
   it('renders SVG, reacts to new data and viewport, and releases resources on unmount', async () => {
     const wrapper = mount(DataChart, { props: { label: '实际指标', option: { series: [] } } });
     await flushPromises();
     expect(engine.init).toHaveBeenCalledWith(expect.any(HTMLElement), undefined, { renderer: 'svg' });
-    expect(engine.setOption).toHaveBeenCalledWith(expect.objectContaining({ animation: true }), { notMerge: true });
+    expect(engine.setOption).toHaveBeenCalledWith(expect.objectContaining({ animation: true }), { notMerge: false, replaceMerge: ['series'] });
     await wrapper.setProps({ option: { title: { text: 'new' } } });
-    expect(engine.setOption).toHaveBeenLastCalledWith(expect.objectContaining({ title: { text: 'new' } }), { notMerge: true });
+    expect(engine.setOption).toHaveBeenLastCalledWith(expect.objectContaining({ title: { text: 'new' } }), { notMerge: false, replaceMerge: ['series'] });
     window.dispatchEvent(new Event('resize'));
     expect(engine.resize).toHaveBeenCalledTimes(1);
     wrapper.unmount();
@@ -35,10 +44,10 @@ describe('chart lifecycle and accessibility', () => {
     media.matches = true;
     const wrapper = mount(DataChart, { props: { label: '无动画', option: {} } });
     await flushPromises();
-    expect(engine.setOption).toHaveBeenLastCalledWith(expect.objectContaining({ animation: false }), { notMerge: true });
+    expect(engine.setOption).toHaveBeenLastCalledWith(expect.objectContaining({ animation: false }), { notMerge: false, replaceMerge: ['series'] });
     media.matches = false;
     media.addEventListener.mock.calls[0][1]();
-    expect(engine.setOption).toHaveBeenLastCalledWith(expect.objectContaining({ animation: true }), { notMerge: true });
+    expect(engine.setOption).toHaveBeenLastCalledWith(expect.objectContaining({ animation: true }), { notMerge: false, replaceMerge: ['series'] });
     wrapper.unmount();
   });
   it('does not create a chart if unmounted during the async module load', async () => {

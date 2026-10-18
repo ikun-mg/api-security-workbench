@@ -2,6 +2,8 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { EChartsCoreOption, EChartsType } from 'echarts/core';
 const props = defineProps<{ option: EChartsCoreOption; label: string }>();
+const emit = defineEmits<{ select: [event: { dataType?: string; data?: unknown }] }>();
+const select = (event: { dataType?: string; data?: unknown }) => emit('select', { dataType: event.dataType, data: event.data });
 const host = ref<HTMLDivElement>();
 const failed = ref(false);
 let chart: EChartsType | undefined;
@@ -10,7 +12,7 @@ let preference: MediaQueryList | undefined;
 let disposed = false;
 const resize = () => chart?.resize();
 function update() {
-  chart?.setOption({ ...props.option, animation: !preference?.matches, animationDuration: 480, animationDurationUpdate: 320, animationEasing: 'cubicOut' }, { notMerge: true });
+  chart?.setOption({ ...props.option, animation: !preference?.matches, animationDuration: 600, animationDurationUpdate: 500, animationEasing: 'cubicOut' }, { notMerge: false, replaceMerge: ['series'] });
 }
 onMounted(async () => {
   try {
@@ -19,6 +21,7 @@ onMounted(async () => {
     preference = window.matchMedia?.('(prefers-reduced-motion: reduce)');
     preference?.addEventListener('change', update);
     chart = engine.init(host.value, undefined, { renderer: 'svg' });
+    chart.on('click', select);
     update();
     if (typeof ResizeObserver !== 'undefined') { observer = new ResizeObserver(resize); observer.observe(host.value); }
     window.addEventListener('resize', resize);
