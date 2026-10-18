@@ -1,0 +1,45 @@
+{
+  "passed": true,
+  "run_id": "0a21271f-7ca0-40ca-8863-e888844b8118",
+  "baseline_commit": "642205d525fe0167f7d49cbf0bc6f77340fdde5e",
+  "environment": "DISPOSABLE_POSTGRESQL_18_LOCK_TIMEOUT",
+  "migration_count": 16,
+  "worker_source_sha256": "e0eeb4c9a5e0454f1f1b8c853efee16084a330990b028faf202941713275db8e",
+  "worker_compiled_sha256": "610d34885534f6d569a47b0d3bcf3f8f9dc30cfab9fdd5369357b543208f50d0",
+  "simulated_upstream_calls": 0,
+  "main_compose_touched": false,
+  "tick_elapsed_ms": 2067.592,
+  "observed_postgres_lock_wait": {
+    "wait_event_type": "Lock",
+    "wait_event": "transactionid"
+  },
+  "gap_failure_event": {
+    "level": "error",
+    "event": "online_observation_gap_scan_failed",
+    "error": "QueryFailedError"
+  },
+  "rechecked_windows_after_gap_failure": [
+    {
+      "status": "LATE_REVISION",
+      "rechecked": true
+    },
+    {
+      "status": "LATE_REVISION",
+      "rechecked": true
+    },
+    {
+      "status": "LATE_REVISION",
+      "rechecked": true
+    }
+  ],
+  "gap_status_before_lock_release": "RECORDED",
+  "independent_counts": {
+    "windows": 3,
+    "gaps": 2,
+    "current_gaps": 1,
+    "superseded_gaps": 1,
+    "actions": 0,
+    "calls": 0
+  },
+  "disposable_database_removed": true
+}

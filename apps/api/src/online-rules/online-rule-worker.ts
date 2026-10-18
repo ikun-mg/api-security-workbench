@@ -294,7 +294,14 @@ export class OnlineRuleWorker implements OnModuleInit, OnModuleDestroy {
       await this.runOne();
       if (Date.now() - this.lastGapScanAt >= GAP_SCAN_INTERVAL_MS) {
         this.lastGapScanAt = Date.now();
-        await this.recordOneGap();
+        try {
+          await this.recordOneGap();
+        } catch (error) {
+          // Gap evidence is independent of published-window source rechecks. A failed
+          // scan must remain visible, but must not starve the latter in this tick.
+          process.stderr.write(`${JSON.stringify({ level: 'error', event: 'online_observation_gap_scan_failed',
+            error: error instanceof Error ? error.name : 'unknown' })}\n`);
+        }
       }
       for (let checked = 0; checked < 10; checked++) {
         if (!await this.recheckOne()) break;
