@@ -66,6 +66,25 @@ describe('App evidence workbench', () => {
     expect(wrapper.text()).toContain('api-a');
   });
 
+  it('shows one workspace at a time without triggering a search or changing project data', async () => {
+    const wrapper = mount(App, { attachTo: document.body });
+    await flushPromises();
+    await wrapper.get('input[type=email]').setValue('auditor@example.test');
+    await wrapper.get('input[type=password]').setValue('correct horse battery staple');
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+    expect(wrapper.get('#view-experiments').isVisible()).toBe(true);
+    expect(wrapper.get('#view-evidence').isVisible()).toBe(false);
+    const previous = vi.mocked(fetch).mock.calls.length;
+    await wrapper.get('[aria-controls=view-evidence]').trigger('click');
+    expect(wrapper.get('#view-evidence').isVisible()).toBe(true);
+    expect(wrapper.get('#view-experiments').isVisible()).toBe(false);
+    expect(wrapper.get('[aria-controls=view-evidence]').attributes('aria-pressed')).toBe('true');
+    expect(vi.mocked(fetch).mock.calls.length).toBe(previous);
+    expect(wrapper.text()).toContain('SIMULATED_HARNESS');
+    wrapper.unmount();
+  });
+
   it('renders hostile evidence as text rather than executable HTML', async () => {
     const wrapper = mount(App);
     await flushPromises();

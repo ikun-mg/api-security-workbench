@@ -1,0 +1,71 @@
+{
+  "checked_at": "2026-10-18T06:11:31.985Z",
+  "non_web_containers_unchanged": 6,
+  "web_before": {
+    "name": "/api-security-control-web-1",
+    "id": "a9f1e317d4d1f94ba06e72e995ebb106ed0801fee3430ccb01b3d00173ee287f",
+    "image": "sha256:148c8d04f015ddebaae81f83627cfcdcad38df45a5c169a1bb4d91a7b71bfa9c",
+    "started": "2026-10-18T05:30:25.746550674Z",
+    "running": true,
+    "mounts": [],
+    "ports": {
+      "3000/tcp": [
+        {
+          "HostIp": "127.0.0.1",
+          "HostPort": "3000"
+        }
+      ],
+      "3001/tcp": [
+        {
+          "HostIp": "127.0.0.1",
+          "HostPort": "3001"
+        }
+      ],
+      "8080/tcp": [
+        {
+          "HostIp": "127.0.0.1",
+          "HostPort": "8080"
+        }
+      ]
+    },
+    "networks": [
+      "api-security-control_edge_v2",
+      "api-security-control_ingress"
+    ]
+  },
+  "web_after": {
+    "name": "/api-security-control-web-1",
+    "id": "f3ef8dce92d0b7cbccf8378bdbaa02aae7790ff2485594797e5d3494a0851280",
+    "image": "sha256:93572483dfac3b3e4c0bcd4699535f77d6edcfc9974c53ddd31a577eb57595b7",
+    "started": "2026-10-18T06:10:54.163457025Z",
+    "running": true,
+    "mounts": [],
+    "ports": {
+      "3000/tcp": [
+        {
+          "HostIp": "127.0.0.1",
+          "HostPort": "3000"
+        }
+      ],
+      "3001/tcp": [
+        {
+          "HostIp": "127.0.0.1",
+          "HostPort": "3001"
+        }
+      ],
+      "8080/tcp": [
+        {
+          "HostIp": "127.0.0.1",
+          "HostPort": "8080"
+        }
+      ]
+    },
+    "networks": [
+      "api-security-control_edge_v2",
+      "api-security-control_ingress"
+    ]
+  },
+  "rollback_image": "api-security-r69-web-rollback:01c2c88",
+  "database_migrated": false,
+  "real_api_called": false
+}

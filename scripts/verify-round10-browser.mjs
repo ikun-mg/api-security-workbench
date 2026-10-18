@@ -15,6 +15,7 @@ try {
   await page.getByLabel('密码').fill(process.env.ROUND10_PASSWORD);
   await page.getByLabel('动态验证码（如已启用）').fill(totp(process.env.ROUND10_TOTP_SECRET, loginStep));
   await page.getByRole('button', { name: '登录' }).click();
+  await page.locator('[aria-controls=view-evidence]').click();
   await page.locator('.context strong').filter({ hasText: process.env.ROUND10_PROJECT }).waitFor({ timeout: 15_000 });
   await page.getByRole('button', { name: '人工处置' }).click();
   await page.getByLabel('处置理由').fill('Browser operator keeps the uncertain call in manual review.');

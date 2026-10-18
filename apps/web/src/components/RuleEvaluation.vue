@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import DataChart from './DataChart.vue';
+import { scenarioOption, versionOption } from '../visualization/chart-options';
 const props = withDefaults(defineProps<{ sessionToken?: string; canRunDevelopmentSearch?: boolean }>(), { sessionToken: '', canRunDevelopmentSearch: false });
 
 type Metrics = {
@@ -153,6 +155,10 @@ function percent(value: number | null) { return value === null ? '不适用' : `
 function measure(value: number | null, suffix = '') { return value === null ? '不适用' : `${value.toFixed(2)}${suffix}`; }
 const algorithm = computed(() => report.value?.algorithms[0]);
 const policy = computed(() => algorithm.value?.policy);
+const selectedScenarioId = ref('slow_growth');
+const selectedScenario = computed(() => algorithm.value?.by_scenario.find(row => row.id === selectedScenarioId.value));
+const scenarioChart = computed(() => scenarioOption(algorithm.value?.by_scenario ?? []));
+const comparisonChart = computed(() => report.value && algorithm.value ? versionOption(report.value.version_comparison.baseline.metrics, algorithm.value.metrics) : {});
 const versionRows = computed(() => report.value && algorithm.value ? [
   { version: report.value.version_comparison.baseline.version, metrics: report.value.version_comparison.baseline.metrics },
   { version: report.value.version_comparison.candidate_version, metrics: algorithm.value.metrics },
@@ -170,16 +176,16 @@ function parameterValue(key: string, value: number) {
   <section class="experiment panel" aria-labelledby="rule-evaluation-heading">
     <header class="experiment-header">
       <div><p class="experiment-kicker">FIXED-RULE EVALUATION</p><h2 id="rule-evaluation-heading">固定规则 · 五类场景表现</h2>
-        <p class="experiment-description">同一组离线合成数据展示固定规则在正常、违规、缓慢增长、上游故障和合法批量中的检出与误报取舍。</p></div>
+        <p class="experiment-description">看见检出能力，也看见误报与漏报。五类场景，同一组数据。</p></div>
       <button type="button" :disabled="loading" data-testid="load-experiment" @click="loadReport">{{ loading ? '读取实验报告…' : report ? '重新加载结果' : '加载固定规则结果' }}</button>
       <button v-if="canRunDevelopmentSearch" type="button" class="search-button" :disabled="searching || !sessionToken" data-testid="run-development-search" @click="runDevelopmentSearch">{{ searching ? '搜索运行中…' : '运行开发搜索' }}</button>
     </header>
     <p v-if="error" role="alert" class="experiment-error">{{ error }}</p>
-    <p v-else-if="!report && !loading" class="experiment-empty">点击加载已运行的演示报告。报告不存在时不会显示预设成绩。</p>
+    <div v-else-if="!report && !loading" class="experiment-empty welcome-analysis"><span class="empty-glyph" aria-hidden="true">▥</span><h3>从一组可追溯的数据开始</h3><p>加载已运行的五类场景报告，查看规则表现和版本取舍。<br>报告不存在时不会显示预设成绩。</p><div class="scenario-preview"><span>正常调用</span><span>明确违规</span><span>缓慢增长</span><span>重试 / 故障</span><span>合法批量</span></div></div>
     <p v-if="loading" role="status" class="experiment-empty">正在读取汇总指标…</p>
 
     <div v-if="canRunDevelopmentSearch" class="development-search">
-      <p class="experiment-note">开发搜索会运行四个预设固定规则候选与五类合成数据；数据即时生成并揭盲，仅用于开发取舍，不会改变正式规则。页面不会接收或展示标签、随机种子及逐样本数据。</p>
+      <details class="experiment-provenance"><summary>开发搜索的范围</summary><p>开发搜索会运行四个预设固定规则候选与五类合成数据；数据即时生成并揭盲，仅用于开发取舍，不会改变正式规则。页面不会接收或展示标签、随机种子及逐样本数据。</p></details>
       <p v-if="searching" role="status" class="experiment-empty">正在冻结候选、生成新数据并完成离线评分；请勿重复提交。</p>
       <p v-if="searchError" role="alert" class="experiment-error">{{ searchError }}</p>
       <template v-if="searchResult">
@@ -196,11 +202,8 @@ function parameterValue(key: string, value: number) {
       <div class="experiment-context">
         <span class="experiment-pill">{{ report.mode === 'development_demo' ? '开发演示 · 已揭盲' : '公开验证 · 已揭盲' }}</span>
         <span class="experiment-pill">合成数据 / 离线回放</span><span class="experiment-pill">仅固定规则方法</span>
-        <span class="experiment-run">{{ report.run_id }} · {{ report.created_at }}</span>
       </div>
-      <p class="experiment-note">这张报告只含评分后的聚合指标，不含单条样本、正确标签、生成参数或随机种子。它展示的是离线合成回放，不是实际 API 调用，也不证明线上拦截；真实请求请查看工作台调用记录。</p>
-      <p v-if="report.mode === 'development_demo'" class="experiment-note">开发演示数据已公开并可重复调试，不属于独立验证或最终隐藏测试。规则或参数变更后必须重新冻结并生成新数据。</p>
-      <p v-else class="experiment-note">这是公开验证结果，不是独立隐藏测试，也不代表队友或老师已完成盲测验收。</p>
+      <p class="experiment-note">离线合成窗口，不是实际 API 调用；已揭盲开发结果不属于独立验证或最终隐藏测试。</p>
 
       <div class="evaluation-summary">
         <div><strong>{{ ratio(algorithm.metrics.recall) }}</strong><span>异常窗口检出率</span></div>
@@ -208,6 +211,15 @@ function parameterValue(key: string, value: number) {
         <div><strong>{{ ratio(algorithm.metrics.event_recall) }}</strong><span>异常事件检出率</span></div>
         <div><strong>{{ algorithm.metrics.tp }} / {{ algorithm.metrics.fp }} / {{ algorithm.metrics.tn }} / {{ algorithm.metrics.fn }}</strong><span>TP / FP / TN / FN</span></div>
       </div>
+      <div class="chart-grid">
+        <article class="chart-card"><div class="chart-heading"><div><h3>五类场景 · 判定分布</h3><p>每段为实际窗口数量，保留全部误报和漏报。</p></div><span class="chart-tag">{{ algorithm.by_scenario.reduce((sum, row) => sum + row.windows, 0).toLocaleString() }} 窗口</span></div><DataChart :option="scenarioChart" label="五类场景判定分布图" /></article>
+        <article class="chart-card"><div class="chart-heading"><div><h3>版本之间，如何取舍</h3><p>检出率与误报率分母不同；误报率越低越好。</p></div><span class="chart-tag">v2 / v3</span></div><DataChart :option="comparisonChart" label="固定规则版本指标对比图" /></article>
+      </div>
+      <section class="scenario-inspector" aria-label="场景聚合解读">
+        <div class="scenario-switch" aria-label="选择场景"><button v-for="row in algorithm.by_scenario" :key="row.id" type="button" :aria-pressed="selectedScenarioId === row.id" @click="selectedScenarioId = row.id">{{ row.name.replace('等行为异常', '').replace('等正常业务变化', '') }}</button></div>
+        <div v-if="selectedScenario" :key="selectedScenarioId" class="scenario-reading" aria-live="polite"><div><span class="label">场景解读 / {{ selectedScenario.windows }} 个窗口</span><h3>{{ selectedScenario.name }}</h3><p>检出 {{ selectedScenario.metrics.tp }} · 正常放行 {{ selectedScenario.metrics.tn }} · 误报 {{ selectedScenario.metrics.fp }} · 漏报 {{ selectedScenario.metrics.fn }}</p></div><div class="scenario-insight"><strong>{{ selectedScenario.metrics.fp || selectedScenario.metrics.fn ? '仍有识别边界' : '本组未见误报或漏报' }}</strong><p>{{ selectedScenario.metrics.fp ? '正常变化与异常信号可能重叠；固定规则不能保证区分意图。' : selectedScenario.metrics.fn ? '未满足固定触发条件的异常仍会遗漏，不能把预警观察计为检出。' : '仅说明这组开发数据的结果，不承诺其他数据或线上流量同样表现。' }}</p></div></div>
+      </section>
+      <details class="experiment-provenance" data-testid="result-tables"><summary>查看精确数据表 · 五类场景与版本回归</summary>
       <div class="experiment-table-scroll">
         <table aria-label="五类场景固定规则汇总" data-testid="scenario-summary">
           <thead><tr><th>调用场景</th><th>测试窗口</th><th>版本 {{ report.version_comparison.baseline.version }}<small>检出率 / 误报率</small></th><th>版本 {{ report.version_comparison.candidate_version }}<small>检出率 / 误报率</small></th><th>TP / FP / TN / FN</th></tr></thead>
@@ -228,6 +240,7 @@ function parameterValue(key: string, value: number) {
         </table>
       </div>
       <p class="experiment-note">两版固定规则使用同一无标签输入，预测固化后再评分。对比不预设改进版在所有场景都更好；本报告只包含固定规则，不代表与队友方法比较。</p>
+      </details>
 
       <details class="experiment-provenance" data-testid="rule-policy"><summary>固定规则参数与优先级 · {{ policy.version }}</summary>
         <p>所有参数在回放前固定，运行期间不学习或调整。顺序为身份/模型、硬阈值、重试故障组合、连续增长/容量观察。</p>
@@ -238,39 +251,86 @@ function parameterValue(key: string, value: number) {
         <p>配置 SHA-256：<code>{{ policy.config_sha256 }}</code></p>
       </details>
       <details class="experiment-provenance"><summary>运行摘要与来源</summary><dl>
+        <div><dt>运行编号</dt><dd>{{ report.run_id }}</dd></div><div><dt>报告生成时间</dt><dd>{{ report.created_at }}</dd></div>
         <div><dt>数据集摘要 SHA-256</dt><dd>{{ report.dataset_sha256 }}</dd></div><div><dt>冻结配置摘要 SHA-256</dt><dd>{{ report.freeze_sha256 }}</dd></div>
         <div><dt>预测先于揭盲</dt><dd>{{ report.version_comparison.predictions_committed_before_reveal ? '是（由本地实验工具记录）' : '否' }}</dd></div>
         <div><dt>实验工具完整性标志</dt><dd>{{ Object.values(report.integrity).every(Boolean) ? '全部为真（非独立审计）' : '存在未通过项' }}</dd></div>
       </dl></details>
-      <div class="experiment-limitations"><h3>本次结果的局限</h3><ul><li v-for="(item, index) in report.limitations" :key="index">{{ item }}</li></ul></div>
+      <details class="experiment-provenance experiment-limitations"><summary>数据边界与本次结果的局限</summary><p>报告只含评分后的聚合指标，不含单条样本、正确标签、生成参数或随机种子。规则变化后须重新冻结生成数据，不能用这份报告证明线上拦截。</p><ul><li v-for="(item, index) in report.limitations" :key="index">{{ item }}</li></ul></details>
     </template>
   </section>
 </template>
 
 <style scoped>
-.experiment { margin: 1.2rem 0; overflow: hidden; }
-.experiment-header { display: flex; justify-content: space-between; align-items: center; gap: 1.4rem; padding: 1.4rem 1.3rem; background: linear-gradient(120deg, rgba(40, 87, 116, .16), rgba(32, 93, 77, .12)); }
-.experiment-header > div { max-width: 51rem; }.experiment-header > button { flex-shrink: 0; }
-.experiment-header { flex-wrap: wrap; }.experiment-header > button.search-button { background: #163b35; border-color: #2e7669; }.development-search { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid rgba(255,255,255,.12); }.search-scenarios { margin-top: 1rem; }.search-scenarios summary { cursor: pointer; color: #b8d5cb; }.search-scenarios h4 { color: #dcebe5; margin: 1rem 0 .5rem; }
-.experiment-kicker { font-size: .65rem; letter-spacing: .15em; font-weight: 700; color: var(--accent-2, #7ea7ff); margin: 0 0 .6rem; }
-.experiment-description { font-size: .79rem; line-height: 1.75; color: var(--muted-strong, #b5c0d1); margin: .6rem 0 0; }
-.experiment-error { margin: 1rem 1.3rem; padding: .8rem 1rem; color: #ffc2ca; border: 1px solid rgba(255, 141, 155, .4); border-radius: .7rem; background: rgba(98, 24, 40, .3); font-size: .8rem; line-height: 1.6; }
-.experiment-empty { color: var(--muted, #8e9cb2); font-size: .8rem; text-align: center; padding: 1.3rem; }
-.experiment-context { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; padding: 1rem 1.3rem .4rem; }
-.experiment-pill { border: 1px solid rgba(126, 167, 255, .24); color: var(--muted-strong, #b5c0d1); background: rgba(126, 167, 255, .07); border-radius: 99px; padding: .28rem .65rem; font-size: .68rem; }
-.experiment-run { margin-left: auto; color: var(--muted, #8e9cb2); font: .68rem ui-monospace, monospace; }
-.experiment-note { margin: .65rem 1.3rem; color: var(--muted, #9ba9bf); font-size: .74rem; line-height: 1.7; }
-.evaluation-summary { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: .65rem; margin: 1rem 1.3rem; }
-.evaluation-summary > div { display: grid; gap: .35rem; min-height: 4.2rem; align-content: center; padding: .75rem .9rem; border: 1px solid rgba(151,173,207,.15); border-radius: .7rem; background: rgba(8,15,27,.42); }
-.evaluation-summary strong { color: #e4edff; font: 600 1.2rem ui-monospace,monospace; }.evaluation-summary span { color: var(--muted,#9ba9bf); font-size: .68rem; }
-.experiment-table-scroll { overflow-x: auto; margin: .8rem 1.3rem; border: 1px solid rgba(151,173,207,.14); border-radius: .65rem; }
-table { width: 100%; border-collapse: collapse; min-width: 660px; font-size: .72rem; } th,td { padding: .7rem .75rem; text-align: left; border-bottom: 1px solid rgba(151,173,207,.11); white-space: nowrap; }
-th { color: #a9bbd8; background: rgba(126,167,255,.055); font-weight: 600; } td { color: #d1dced; } td small,th small { display: block; margin-top: .22rem; color: var(--muted,#9ba9bf); font-size: .64rem; }
-tbody tr:last-child td { border-bottom: 0; } tbody tr:hover { background: rgba(126,167,255,.035); }
-.experiment-subheading { display: flex; align-items: baseline; justify-content: space-between; gap: .8rem; margin: 1.4rem 1.3rem .35rem; }.experiment-subheading h3,.experiment-limitations h3 { margin: 0; color: #e0e9f8; font-size: .9rem; }.experiment-subheading span { color: var(--muted,#9ba9bf); font-size: .67rem; }
-.experiment-provenance { margin: 1rem 1.3rem; padding: .8rem .9rem; border: 1px solid rgba(151,173,207,.14); border-radius: .65rem; background: rgba(8,15,27,.3); color: var(--muted-strong,#b5c0d1); font-size: .72rem; }
-.experiment-provenance summary { cursor: pointer; color: #c6d4e9; font-weight: 600; }.experiment-provenance dl { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .6rem 1.2rem; }.experiment-provenance dl div { min-width: 0; }.experiment-provenance dt { color: var(--muted,#9ba9bf); }.experiment-provenance dd { margin: .2rem 0 0; overflow-wrap: anywhere; font-family: ui-monospace,monospace; font-size: .65rem; }
-.experiment-provenance > p { line-height: 1.65; }.experiment-provenance code { overflow-wrap: anywhere; }.experiment-limitations { margin: 1.2rem 1.3rem 1.4rem; padding: .9rem 1rem; border-left: 2px solid rgba(255,211,122,.65); background: rgba(255,211,122,.035); }.experiment-limitations ul { margin: .65rem 0 0; padding-left: 1.1rem; color: var(--muted,#9ba9bf); font-size: .7rem; line-height: 1.7; }
-.growth-hold-note { color: #ffd37a; }
-@media(max-width:700px) { .experiment-header { align-items: flex-start; flex-direction: column; }.experiment-run { margin: .2rem 0; width: 100%; }.evaluation-summary { grid-template-columns: repeat(2,minmax(0,1fr)); }.experiment-provenance dl { grid-template-columns: 1fr; }.experiment-subheading { align-items: flex-start; flex-direction: column; } }
+.experiment { margin: 0; overflow: hidden; }
+.experiment-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .8rem; padding: 1.5rem 1.5rem 1.1rem; border-bottom: 1px solid var(--line); }
+.experiment-header > div { flex: 1; min-width: min(100%, 300px); }
+.experiment-header > button { flex-shrink: 0; }
+.experiment-header .search-button { color: var(--accent); background: #f3f7ff; border-color: #dce5f7; }
+.experiment-kicker { font-size: .65rem; letter-spacing: .15em; font-weight: 700; color: var(--accent); margin: 0 0 .5rem; }
+.experiment-description { font-size: .8rem; line-height: 1.7; color: var(--muted); margin: .5rem 0 0; }
+.experiment-error { margin: 1rem 1.5rem; padding: .8rem 1rem; color: var(--danger); border: 1px solid #edc7d0; border-radius: 8px; background: #fff3f5; font-size: .8rem; }
+.experiment-empty { color: var(--muted); font-size: .84rem; text-align: center; padding: 1.3rem; }
+.welcome-analysis { padding: 3.5rem 1.5rem 3rem; background: linear-gradient(180deg, #fafcff, #fff); }
+.welcome-analysis h3 { font-size: 1.2rem; margin: 1rem 0 .65rem; }
+.welcome-analysis p { line-height: 1.9; }
+.empty-glyph { display: inline-grid; place-content: center; width: 58px; height: 58px; border-radius: 16px; font-size: 32px; color: var(--accent); background: #eaf1ff; }
+.scenario-preview { display: flex; justify-content: center; flex-wrap: wrap; gap: .55rem; margin-top: 1.8rem; }
+.scenario-preview span { padding: .45rem .75rem; border: 1px solid var(--line); border-radius: 6px; font-size: .72rem; background: #fff; }
+.experiment-context { display: flex; flex-wrap: wrap; gap: .5rem; padding: 1.1rem 1.5rem .2rem; }
+.experiment-pill, .chart-tag { border: 1px solid #e0e8f5; color: #526c94; background: #f6f9fe; border-radius: 5px; padding: .3rem .55rem; font-size: .68rem; white-space: nowrap; }
+.experiment-run { color: var(--muted); font: .68rem ui-monospace, monospace; overflow-wrap: anywhere; }
+.experiment-note { margin: .65rem 1.5rem; color: var(--muted); font-size: .74rem; line-height: 1.7; }
+.evaluation-summary { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 1rem; margin: 1.3rem 1.5rem; }
+.evaluation-summary > div { display: flex; flex-direction: column-reverse; gap: .65rem; padding: .5rem 1rem .8rem 0; border-right: 1px solid var(--line); }
+.evaluation-summary > div:last-child { border: 0; }
+.evaluation-summary strong { color: var(--text); font-size: clamp(1.15rem, 2.4vw, 2rem); font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -.04em; }
+.evaluation-summary > div:last-child strong { font-size: clamp(.85rem, 1.6vw, 1.4rem); }
+.evaluation-summary span { color: var(--muted); font-size: .73rem; }
+.chart-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 1rem; margin: 0 1.5rem 1.2rem; }
+.chart-card { border: 1px solid var(--line); border-radius: 10px; min-width: 0; padding: 1.05rem .8rem .65rem; }
+.chart-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: .5rem; padding: 0 .3rem; }
+.chart-heading h3 { font-size: .89rem; margin: 0; }
+.chart-heading p { font-size: .7rem; color: var(--muted); margin: .45rem 0 .8rem; line-height: 1.65; }
+.scenario-inspector { margin: 0 1.5rem 1.3rem; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
+.scenario-switch { display: flex; flex-wrap: wrap; gap: .3rem; padding: .6rem; background: #f8fafd; border-bottom: 1px solid var(--line); }
+.scenario-switch button { color: var(--muted); font-size: .72rem; background: transparent; border-color: transparent; padding: .55rem .7rem; box-shadow: none; transform: none; }
+.scenario-switch button[aria-pressed=true] { background: #fff; border-color: #d7e2f5; color: var(--accent); }
+.scenario-reading { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem; padding: 1.1rem 1.2rem; animation: scenario-in .28s ease-out; }
+.scenario-reading h3 { margin: .45rem 0; font-size: 1rem; }
+.scenario-reading p { margin: .4rem 0 0; font-size: .76rem; color: var(--muted); line-height: 1.75; }
+.scenario-insight { border-left: 2px solid #d7e3fb; padding-left: 1rem; }
+.scenario-insight strong { font-size: .8rem; color: var(--muted-strong); }
+.experiment-table-scroll { overflow-x: auto; margin: .8rem 0; border: 1px solid var(--line); border-radius: 7px; }
+table { width: 100%; border-collapse: collapse; min-width: 660px; font-size: .75rem; }
+th, td { padding: .75rem; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { color: var(--muted); background: #f8fafd; font-weight: 600; }
+td { color: var(--text); }
+td small, th small { display: block; margin-top: .22rem; color: var(--muted); font-size: .66rem; }
+tbody tr:last-child td { border-bottom: 0; }
+tbody tr:hover { background: #f8faff; }
+.experiment-subheading { display: flex; justify-content: space-between; gap: .8rem; margin: 1.2rem 0 .35rem; }
+.experiment-subheading h3 { margin: 0; font-size: .9rem; }
+.experiment-subheading span { color: var(--muted); font-size: .7rem; }
+.experiment-provenance { margin: .7rem 1.5rem; padding: .9rem 1rem; border: 1px solid var(--line); border-radius: 8px; color: var(--muted-strong); font-size: .76rem; }
+.experiment-provenance summary { cursor: pointer; color: var(--muted-strong); font-weight: 600; }
+.experiment-provenance[open] { background: #fafbfd; }
+.experiment-provenance .experiment-note { margin: .65rem 0; }
+.experiment-provenance dl { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .7rem 1.2rem; }
+.experiment-provenance dl div { min-width: 0; }
+.experiment-provenance dt { color: var(--muted); }
+.experiment-provenance dd { margin: .3rem 0 0; overflow-wrap: anywhere; font-family: ui-monospace,monospace; font-size: .7rem; }
+.experiment-provenance > p { line-height: 1.8; }
+.experiment-provenance code { overflow-wrap: anywhere; }
+.experiment-limitations { margin-bottom: 1.5rem; }
+.experiment-limitations ul { margin: .65rem 0 0; padding-left: 1.1rem; color: var(--muted); font-size: .75rem; line-height: 1.8; }
+.growth-hold-note { color: var(--warning); }
+.development-search { margin-top: .8rem; }
+.development-search .experiment-table-scroll { margin-inline: 1.5rem; }
+.search-scenarios { margin: 1rem 1.5rem; }
+.search-scenarios summary { color: var(--muted-strong); }
+@keyframes scenario-in { from { opacity: .4; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+@media(max-width:1050px) { .chart-grid { grid-template-columns: 1fr; } }
+@media(max-width:600px) { .experiment-header { padding: 1.1rem; }.experiment-header > button { flex: 1; }.experiment-context { padding-inline: 1rem; }.evaluation-summary { grid-template-columns: repeat(2,minmax(0,1fr)); }.chart-grid,.evaluation-summary,.scenario-inspector { margin-inline: 1rem; }.experiment-provenance { margin-inline: 1rem; }.experiment-note { margin-inline: 1rem; }.scenario-reading,.experiment-provenance dl { grid-template-columns: 1fr; }.experiment-subheading { flex-direction: column; }.scenario-switch { display: grid; grid-template-columns: repeat(2, 1fr); }.scenario-switch button:last-child { grid-column: 1 / -1; }.chart-heading { flex-wrap: wrap; } }
+@media(prefers-reduced-motion:reduce) { .scenario-reading { animation: none; } }
 </style>

@@ -1,6 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import RuleEvaluation from './RuleEvaluation.vue';
+vi.mock('./DataChart.vue', () => ({ default: { props: ['option', 'label'], template: '<div role="figure" :aria-label="label" />' } }));
 
 const scenarioNames = {
   normal: '正常调用', rule_violation: '明确违反规则', slow_growth: '缓慢增长等行为异常',
@@ -66,6 +67,27 @@ describe('RuleEvaluation public aggregate report', () => {
     expect(wrapper.find('[data-testid=result-filter]').exists()).toBe(false);
     expect(wrapper.text()).not.toContain('seed_commitment');
     expect(vi.mocked(fetch)).toHaveBeenCalledWith('/experiments/latest.json', { cache: 'no-store', credentials: 'same-origin' });
+  });
+
+  it('keeps exact tables collapsed, exposes chart figures and switches actual scenario aggregates', async () => {
+    const wrapper = await load();
+    expect(wrapper.findAll('[role=figure]')).toHaveLength(2);
+    expect(wrapper.get('[data-testid=result-tables]').attributes('open')).toBeUndefined();
+    expect(wrapper.get('.scenario-reading').text()).toContain('检出 2 · 正常放行 0 · 误报 0 · 漏报 10');
+    const buttons = wrapper.findAll('.scenario-switch button');
+    await buttons[4].trigger('click');
+    expect(buttons[4].attributes('aria-pressed')).toBe('true');
+    expect(wrapper.get('.scenario-reading').text()).toContain('检出 0 · 正常放行 9 · 误报 3 · 漏报 0');
+    expect(vi.mocked(fetch)).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows an explicit missing-report error and no charts for a 404', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 404 })));
+    const wrapper = mount(RuleEvaluation);
+    await wrapper.get('[data-testid=load-experiment]').trigger('click');
+    await flushPromises();
+    expect(wrapper.get('[role=alert]').text()).toContain('尚未生成');
+    expect(wrapper.find('[role=figure]').exists()).toBe(false);
   });
 
   it.each([

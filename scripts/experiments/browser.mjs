@@ -23,6 +23,7 @@ try {
   await page.locator('input[type=password]').fill('ui-only-no-server-account');
   await page.getByRole('button', { name: '登录', exact: true }).click();
   await page.getByTestId('load-experiment').click();
+  await page.locator('[data-testid=result-tables] > summary').click();
   await page.getByRole('table', { name: '五类场景固定规则汇总' }).waitFor();
 
   const response = await page.request.get(`${baseUrl}/experiments/latest.json`);

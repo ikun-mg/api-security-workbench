@@ -1,0 +1,22 @@
+{
+  "checked_at": "2026-10-18T06:15:42.210Z",
+  "source": "REAL_BROWSER_WITH_AUTH_API_FIXTURES_AND_REAL_PUBLIC_REPORT",
+  "origin": "http://127.0.0.1:4175",
+  "checks": [
+    "served_report_equals_existing_public_aggregate",
+    "two_real_echarts_svgs_and_collapsed_secondary_content",
+    "keyboard_scenario_selection_matches_report",
+    "five_table_rows_match_unmodified_report_counts",
+    "four_navigation_sections_mutually_exclusive",
+    "390px_no_page_overflow_and_reduced_motion",
+    "404_clears_old_charts_without_inventing_results"
+  ],
+  "errors": [],
+  "external_requests": [],
+  "run_id": "development_demo-2026-10-17T10-31-20-588Z-90c64848",
+  "dataset_sha256": "dc7d6d1f761efed170f1e3f25809a2bddb02bed46a082b00309a4be18debdd3e",
+  "real_auth": false,
+  "main_database_touched": false,
+  "real_upstream": false,
+  "physical_nodes": false
+}

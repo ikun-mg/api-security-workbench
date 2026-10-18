@@ -1,0 +1,13 @@
+# Web-only update overlay. Existing networks must already exist; never recreate legacy networks.
+# docker compose -p api-security-control -f deploy/compose.yaml -f deploy/compose.web-update.yaml
+#   --profile multi-instance --profile multi-worker up -d --no-deps --no-build --pull never web
+networks:
+  authority: !override
+    name: ${COMPOSE_PROJECT_NAME:-api-security-control}_authority
+    external: true
+  edge: !override
+    name: ${COMPOSE_PROJECT_NAME:-api-security-control}_edge_v2
+    external: true
+  ingress: !override
+    name: ${COMPOSE_PROJECT_NAME:-api-security-control}_ingress
+    external: true

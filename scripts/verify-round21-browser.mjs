@@ -98,6 +98,7 @@ try {
   await page.getByLabel('密码', { exact: true }).fill(adminPassword);
   await page.getByLabel('动态验证码（如已启用）').fill(totpAt(adminSecret, Date.now()));
   await page.getByRole('button', { name: '登录', exact: true }).click();
+  await page.locator('[aria-controls=view-settings]').click();
   await page.locator('.create-project-form').waitFor();
   assert.equal(await page.getByRole('heading', { name: '项目管理' }).count(), 1);
 
@@ -187,6 +188,7 @@ try {
   await ownerPage.getByLabel('邮箱').fill(owner.email);
   await ownerPage.getByLabel('密码', { exact: true }).fill(ownerPassword);
   await ownerPage.getByRole('button', { name: '登录', exact: true }).click();
+  await ownerPage.locator('[aria-controls=view-settings]').click();
   await ownerPage.getByRole('button', { name: '启用 MFA' }).waitFor();
   await ownerPage.locator('.toolbar select').selectOption(projectA.id);
   assert.equal(await ownerPage.locator('.upstream-form').count(), 0);

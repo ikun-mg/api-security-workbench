@@ -25,6 +25,13 @@ const enrollmentCode = ref('');
 const identity = ref<Identity | null>(null);
 const projects = ref<Project[]>([]);
 const selectedProjectId = ref('');
+const workspaceView = ref('experiments');
+const workspaceViews = [
+  { id: 'experiments', label: '实验分析', caption: '固定规则 · 五类场景', index: '01' },
+  { id: 'evidence', label: '调用与任务', caption: '网关记录与执行状态', index: '02' },
+  { id: 'online', label: '在线观察', caption: '权威窗口与来源核验', index: '03' },
+  { id: 'settings', label: '项目设置', caption: '成员、凭据与策略', index: '04' },
+];
 const overview = ref<Overview | null>(null);
 const calls = ref<Call[]>([]);
 const tasks = ref<Task[]>([]);
@@ -231,12 +238,12 @@ onMounted(checkApi);
 <template>
   <main class="shell">
     <header class="topbar">
-      <div><p class="eyebrow">SECURE API CONTROL PLANE</p><h1>证据工作台</h1></div>
-      <span :class="['health', apiState]">API {{ apiState }}</span>
+      <div class="brand"><span class="brand-mark" aria-hidden="true">S<span>·</span></span><div><p class="eyebrow">SECURE / CONTROL</p><h1>API 安全管控</h1></div></div>
+      <div class="topbar-meta"><span class="environment-label">本地工作台</span><span :class="['health', apiState]">{{ apiState === 'online' ? 'API 已连接' : apiState === 'offline' ? 'API 未连接' : '检查连接中' }}</span></div>
     </header>
 
     <section v-if="!token" class="login panel">
-      <div><h2>进入管控台</h2><p>会话令牌仅保存在当前页面内存中，刷新页面即清除。</p></div>
+      <div class="login-intro"><p class="eyebrow">SECURITY, WITH EVIDENCE.</p><h2>每一次调用，<br>都有据可查。</h2><p>固定规则判定、自动任务与运行证据，在同一工作台查看。</p><div class="login-features"><span>01 / 规则实验</span><span>02 / 调用追踪</span><span>03 / 安全管控</span></div><p class="login-footnote">会话仅保存在页面内存，刷新后需重新登录。</p></div>
       <form @submit.prevent="login">
         <label>邮箱<input v-model="email" type="email" autocomplete="username" required></label>
         <label>密码<input v-model="password" type="password" autocomplete="current-password" required></label>
@@ -260,6 +267,13 @@ onMounted(checkApi);
         <div class="actions"><button type="button" @click="loadWorkspace">刷新</button><button type="button" @click="exportEvidence('json')">导出 JSON</button><button type="button" @click="exportEvidence('csv')">导出 CSV</button><button type="button" class="quiet" @click="signOut">退出</button></div>
       </nav>
 
+      <nav class="workspace-nav" aria-label="工作台导航">
+        <button v-for="view in workspaceViews" :key="view.id" type="button" :aria-pressed="workspaceView === view.id" :aria-controls="'view-' + view.id" @click="workspaceView = view.id">
+          <span class="nav-index">{{ view.index }}</span><span><strong>{{ view.label }}</strong><small>{{ view.caption }}</small></span>
+        </button>
+      </nav>
+
+      <div id="view-settings" v-show="workspaceView === 'settings'" class="workspace-view">
       <ProjectManagement
         :session-token="token"
         :project-id="selectedProjectId"
@@ -272,9 +286,13 @@ onMounted(checkApi);
         @enroll-mfa="startEnrollment"
         @session-expired="expireSession"
       />
+      </div>
 
+      <div id="view-experiments" v-show="workspaceView === 'experiments'" class="workspace-view">
       <RuleEvaluation :session-token="token" :can-run-development-search="identity?.system_role === 'SYSTEM_ADMIN'" />
+      </div>
 
+      <div id="view-online" v-show="workspaceView === 'online'" class="workspace-view">
       <OnlineRuleWindows
         :session-token="token"
         :project-id="selectedProjectId"
@@ -282,25 +300,19 @@ onMounted(checkApi);
         :project-role="selectedProjectRole"
         @session-expired="expireSession"
       />
+      </div>
 
       <p v-if="error" role="alert" class="error">{{ error }}</p>
       <p v-if="loading" role="status" class="loading">正在读取权威记录…</p>
       <p v-if="!selectedProjectId" class="empty panel">当前账号没有可访问的项目。</p>
 
+      <div id="view-evidence" v-show="workspaceView === 'evidence'" class="workspace-view">
       <template v-if="overview && selectedProject">
         <section class="context panel">
           <div><span class="label">项目</span><strong>{{ selectedProject.name }}</strong></div>
           <div><span class="label">权威数据</span><strong>{{ overview.data_scope.authority }}</strong></div>
           <div><span class="label">上游证据</span><strong>{{ overview.data_scope.upstream }}</strong></div>
           <div><span class="label">更新时间</span><strong>{{ new Date(overview.updated_at).toLocaleString('zh-CN') }}</strong></div>
-        </section>
-
-        <section class="scope-note" aria-label="证据范围说明">
-          <span class="scope-icon" aria-hidden="true">✓</span>
-          <div>
-            <strong>证据范围清晰可追溯</strong>
-            <p>本页数据来自 {{ overview.data_scope.authority }}；当前上游证据为 {{ overview.data_scope.upstream }}。每条调用可继续下钻到状态转换、自动任务和审计记录。</p>
-          </div>
         </section>
 
         <section class="metrics" aria-label="项目指标">
@@ -339,6 +351,7 @@ onMounted(checkApi);
           <article class="panel nodes"><div class="section-title"><div><p class="eyebrow">NODE HEARTBEATS</p><h2>运行节点</h2></div></div><ul><li v-for="node in nodes" :key="node.instance_id"><div><strong>{{ node.instance_id }}</strong><span>{{ node.role }}</span></div><span :class="['badge', node.freshness.toLowerCase()]">{{ node.freshness }}</span></li><li v-if="!nodes.length" class="empty">暂无节点心跳</li></ul></article>
         </section>
       </template>
+      </div>
     </template>
   </main>
 </template>
