@@ -59,6 +59,42 @@ describe('online window workbench', () => {
     expect(wrapper.text()).toContain('无权查看');
   });
 
+  it('shows missing minute ranges as unobserved coverage, not a fixed-rule result', async () => {
+    responses[projectA] = Response.json({ mode: 'OBSERVE', source: 'REAL_POSTGRESQL_LOCAL_CANDIDATE',
+      as_of: '2026-10-17T00:04:00Z', coverage_scope: 'BETWEEN_RETURNED_SAME_POLICY_WINDOWS_ONLY',
+      coverage_gaps: [{ policy_version: 1, from_inclusive: '2026-10-17T00:01:00Z',
+        until_exclusive: '2026-10-17T00:03:00Z', missing_minutes: 2,
+        reason: 'NO_WINDOW_RECORD_BETWEEN_OBSERVED_WINDOWS' }], items: [row] });
+    const wrapper = mountPanel();
+    await flushPromises();
+    expect(wrapper.get('[aria-label="在线观察缺口"]').text()).toContain('缺 2 分钟');
+    expect(wrapper.get('[aria-label="在线观察缺口"]').text()).toContain('无法判断当时有无调用');
+    expect(wrapper.get('[aria-label="在线观察缺口"]').text()).not.toContain('规则观察命中');
+  });
+
+  it('rejects malformed gap lengths rather than displaying false coverage', async () => {
+    responses[projectA] = Response.json({ mode: 'OBSERVE', source: 'REAL_POSTGRESQL_LOCAL_CANDIDATE',
+      as_of: '2026-10-17T00:04:00Z', coverage_scope: 'BETWEEN_RETURNED_SAME_POLICY_WINDOWS_ONLY',
+      coverage_gaps: [{ policy_version: 1, from_inclusive: '2026-10-17T00:01:00Z',
+        until_exclusive: '2026-10-17T00:03:00Z', missing_minutes: 1,
+        reason: 'NO_WINDOW_RECORD_BETWEEN_OBSERVED_WINDOWS' }], items: [row] });
+    const wrapper = mountPanel();
+    await flushPromises();
+    expect(wrapper.text()).toContain('在线观察缺口格式错误');
+    expect(wrapper.text()).not.toContain('原结论失效');
+  });
+
+  it('does not describe an unassessed open window as having no missing fields', async () => {
+    responses[projectA] = Response.json({ mode: 'OBSERVE', source: 'REAL_POSTGRESQL_LOCAL_CANDIDATE',
+      as_of: '2026-10-17T00:04:00Z', coverage_gaps: [],
+      items: [{ ...row, persisted_status: 'OPEN', effective_status: 'OPEN',
+        freshness: 'NOT_ASSESSED', quality_codes: [], assessed_at: null, source_hash: null }] });
+    const wrapper = mountPanel();
+    await flushPromises();
+    expect(wrapper.text()).toContain('尚未评估，不能据此认定字段完整');
+    expect(wrapper.text()).not.toContain('无已记录缺项');
+  });
+
   it('clears the prior project immediately on switch and shows disabled separately from no anomaly', async () => {
     const wrapper = mountPanel();
     await flushPromises();

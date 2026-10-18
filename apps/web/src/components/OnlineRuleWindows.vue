@@ -28,7 +28,10 @@ type WindowRow = {
   assessed_at: string | null;
   last_verified_at: string | null;
 };
+type CoverageGap = { policy_version: number; from_inclusive: string; until_exclusive: string;
+  missing_minutes: number; reason: 'NO_WINDOW_RECORD_BETWEEN_OBSERVED_WINDOWS' };
 type WindowResponse = { mode: 'DISABLED' | 'OBSERVE'; source: string; as_of: string | null;
+  coverage_scope?: 'BETWEEN_RETURNED_SAME_POLICY_WINDOWS_ONLY'; coverage_gaps?: CoverageGap[];
   channel?: { status: string; last_reason: string | null; updated_at: string | null };
   latest_action?: { id: string; action_type: 'RULE_AUTO_PAUSE' | 'MANUAL_RESUME'; outcome: 'APPLIED';
     first_window_id: string | null; second_window_id: string | null; created_at: string } | null;
@@ -63,7 +66,17 @@ async function load(): Promise<void> {
     const body = await response.json() as WindowResponse;
     if (current !== generation) return;
     if (!['DISABLED', 'OBSERVE'].includes(body.mode) || !Array.isArray(body.items)) throw new Error('在线窗口响应格式错误');
-    report.value = body;
+    const gaps = body.coverage_gaps ?? [];
+    if (!Array.isArray(gaps) || gaps.length > 19 || gaps.some(gap =>
+      gap.reason !== 'NO_WINDOW_RECORD_BETWEEN_OBSERVED_WINDOWS' ||
+      !Number.isSafeInteger(gap.policy_version) || gap.policy_version < 1 ||
+      !Number.isSafeInteger(gap.missing_minutes) || gap.missing_minutes < 1 ||
+      !Number.isFinite(Date.parse(gap.from_inclusive)) || !Number.isFinite(Date.parse(gap.until_exclusive)) ||
+      Date.parse(gap.until_exclusive) - Date.parse(gap.from_inclusive) !== gap.missing_minutes * 60_000 ||
+      body.coverage_scope !== 'BETWEEN_RETURNED_SAME_POLICY_WINDOWS_ONLY')) {
+      throw new Error('在线观察缺口格式错误');
+    }
+    report.value = { ...body, coverage_gaps: gaps };
   } catch (caught) {
     if (current === generation) error.value = caught instanceof Error ? caught.message : '在线窗口读取失败';
   } finally { if (current === generation) busy.value = false; }
@@ -114,6 +127,11 @@ function channelStatus(value: string | undefined): string {
       </aside>
       <p v-else class="online-window-meta">当前通道：{{ channelStatus(report.channel?.status) }} · 本观察快照本身不触发动作；仅显式启用且限定受控 Harness 白名单时，两个相邻窗口命中才会暂停。恢复始终需要人工重新认证。</p>
       <p v-if="report.latest_action" class="online-window-meta">最近通道动作：{{ report.latest_action.action_type === 'RULE_AUTO_PAUSE' ? '规则双窗自动暂停' : '人工恢复' }} · {{ when(report.latest_action.created_at) }}</p>
+      <aside v-if="report.coverage_gaps?.length" class="online-window-gap" aria-label="在线观察缺口">
+        <strong>有分钟缺少观察窗口记录</strong>
+        <p>仅根据本页相邻、同策略的已有窗口定位；无法判断当时有无调用，也不覆盖本页以外或策略切换的时间。缺口不计规则命中，不触发自动暂停。</p>
+        <ul><li v-for="gap in report.coverage_gaps" :key="`${gap.policy_version}-${gap.from_inclusive}`">策略 v{{ gap.policy_version }} · {{ when(gap.from_inclusive) }} 至 {{ when(gap.until_exclusive) }}（终点不含），缺 {{ gap.missing_minutes }} 分钟</li></ul>
+      </aside>
       <p v-if="!report.items.length" class="empty">该项目尚无观察窗口；这不代表调用正常或规则未命中。</p>
       <div v-else class="online-window-list">
         <article v-for="row in report.items" :key="row.id" class="online-window-item">
@@ -125,7 +143,8 @@ function channelStatus(value: string | undefined): string {
             <div class="online-window-metrics"><span>已准入样本 <strong>{{ row.summary.fixed_rule.admitted_count }} / {{ row.summary.fixed_rule.minimum_admitted }}</strong></span><span>确认未执行率 <strong>{{ percent(row.summary.fixed_rule.confirmed_failure_ratio) }} / {{ percent(row.summary.fixed_rule.confirmed_failure_threshold) }}</strong></span><span>同键重放率 <strong>{{ percent(row.summary.fixed_rule.same_key_replay_ratio) }} / {{ percent(row.summary.fixed_rule.same_key_replay_threshold) }}</strong></span></div>
             <p class="online-window-foot">判定原因：{{ row.summary.fixed_rule.reasons.map(ruleReasonLabel).join('、') || '无' }}。单窗结果只是观察；满足双窗条件时，已配置的受控 Harness 项目可自动暂停，不能自动恢复。</p>
           </section>
-          <p class="online-window-foot">质量：{{ row.quality_codes.join('、') || '无已记录缺项' }} · 评估：{{ when(row.assessed_at) }} · 复核：{{ when(row.last_verified_at) }} · 来源 SHA-256：<code>{{ row.source_hash ?? '无' }}</code></p>
+          <p v-if="row.effective_status === 'OPEN'" class="online-window-foot">尚未评估，不能据此认定字段完整或规则未命中。</p>
+          <p v-else class="online-window-foot">质量：{{ row.quality_codes.join('、') || '无已记录缺项' }} · 评估：{{ when(row.assessed_at) }} · 复核：{{ when(row.last_verified_at) }} · 来源 SHA-256：<code>{{ row.source_hash ?? '无' }}</code></p>
         </article>
       </div>
     </template>

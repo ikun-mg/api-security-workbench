@@ -1,0 +1,31 @@
+{
+  "passed": true,
+  "run_id": "4d982535-3a3e-4115-a289-ed527d062a54",
+  "environment": "DISPOSABLE_POSTGRESQL_REAL_API_EDGE",
+  "project_id": "569d5a34-c390-4539-86a0-a367aa39ef1e",
+  "independent_sql_missing_minutes": 2,
+  "api_gap_count": 1,
+  "api_missing_minutes": 2,
+  "policy_switch_not_bridged": true,
+  "page_limit_one_gaps": 0,
+  "authorized_status": 200,
+  "member_status": 404,
+  "anonymous_status": 401,
+  "before": {
+    "windows": 4,
+    "actions": 0,
+    "calls": 0
+  },
+  "after": {
+    "windows": 4,
+    "actions": 0,
+    "calls": 0
+  },
+  "browser_window_cards": 4,
+  "browser_gap_visible": true,
+  "browser_errors": 0,
+  "upstream_calls": 0,
+  "main_compose_touched": false,
+  "screenshot": "docs/evidence/第72轮/缺窗复测/在线观察缺口.png",
+  "disposable_database_removed": true
+}

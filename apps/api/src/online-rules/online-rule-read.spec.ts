@@ -9,7 +9,7 @@ const source = [{ id: '33333333-3333-4333-8333-333333333333', kind: 'ADMITTED' a
   gateway_request_id: requestId, gateway_inflight: 1, state: 'EXECUTION_CONFIRMED', usage: { total_tokens: 5 } }];
 const checkedAt = new Date('2026-10-17T00:00:00.000Z');
 
-function fixture(status: string, hash: string | null, sourceRows = source) {
+function fixture(status: string, hash: string | null, sourceRows = source, windowStarts = [checkedAt]) {
   const query = vi.fn(async (sql: string, params?: unknown[]) => {
     if (sql.startsWith('SELECT transaction_timestamp()')) return [{ as_of: checkedAt }];
     if (sql.includes('FROM channel_states')) return [{ status: 'AUTO_PAUSED', last_reason: 'ONLINE_FIXED_RULE_CONFIRMED', updated_at: checkedAt }];
@@ -18,17 +18,18 @@ function fixture(status: string, hash: string | null, sourceRows = source) {
     if (sql.includes('FROM online_rule_windows w')) {
       expect(params).toEqual([projectId, 10]);
       const fixedRule = projectOnlineWindow(sourceRows).summary.fixed_rule as Record<string, unknown>;
-      return [{ id: 'window-one', project_id: projectId, policy_version_id: 'policy-one', policy_version: 1,
-        window_start: checkedAt, rule_version: 'online-observer-v0', status,
+      return windowStarts.map((windowStart, index) => ({ id: `window-${index}`, project_id: projectId,
+        policy_version_id: 'policy-one', policy_version: 1,
+        window_start: windowStart, rule_version: 'online-observer-v0', status,
         summary: { ...projectOnlineWindow(sourceRows).summary,
           fixed_rule: { ...fixedRule, untrusted: '<img src=x onerror=alert(1)>',
             reasons: [...(fixedRule.reasons as string[]), '<script>'] },
           input: 'secret-must-not-leak' },
         quality_codes: ['MISSING_USAGE', '<img src=x onerror=alert(1)>'], source_hash: hash,
-        assessed_at: checkedAt, last_verified_at: null }];
+        assessed_at: checkedAt, last_verified_at: null }));
     }
     if (sql.includes('FROM online_rule_events e')) {
-      expect(params).toEqual([projectId, 'policy-one', checkedAt]);
+      expect(params?.slice(0, 2)).toEqual([projectId, 'policy-one']);
       return sourceRows;
     }
     throw new Error('unexpected query');
@@ -46,7 +47,7 @@ describe('online observer read boundary', () => {
     vi.stubEnv('ONLINE_RULE_MODE', 'disabled');
     const f = fixture('COMPLETE', null);
     const result = await f.service.list(context, projectId, 10, requestId);
-    expect(result).toEqual({ mode: 'DISABLED', source: 'CONFIG', as_of: null, items: [] });
+    expect(result).toEqual({ mode: 'DISABLED', source: 'CONFIG', as_of: null, coverage_gaps: [], items: [] });
     expect(f.authorizeSecurityRead).toHaveBeenCalledWith(context, projectId, requestId);
     expect(f.transaction).not.toHaveBeenCalled();
   });
@@ -78,6 +79,18 @@ describe('online observer read boundary', () => {
     const result = await f.service.list(context, projectId, 10, requestId);
     expect(result).toMatchObject({ mode: 'OBSERVE', as_of: checkedAt,
       items: [{ effective_status: 'COMPLETE', freshness: 'MATCH_AT_READ' }] });
+  });
+
+  it('returns a bounded unobserved interval without creating a fake window or changing verdicts', async () => {
+    vi.stubEnv('ONLINE_RULE_MODE', 'observe');
+    const f = fixture('OPEN', null, source, [new Date('2026-10-17T00:04:00Z'), checkedAt]);
+    const result = await f.service.list(context, projectId, 10, requestId);
+    expect(result.items).toHaveLength(2);
+    expect(result.items.every(item => item.effective_status === 'OPEN')).toBe(true);
+    expect(result.coverage_gaps).toEqual([{ policy_version: 1,
+      from_inclusive: new Date('2026-10-17T00:01:00Z'), until_exclusive: new Date('2026-10-17T00:04:00Z'),
+      missing_minutes: 3, reason: 'NO_WINDOW_RECORD_BETWEEN_OBSERVED_WINDOWS' }]);
+    expect(f.query.mock.calls.some(([sql]) => /^\s*(INSERT|UPDATE|DELETE)\b/i.test(sql))).toBe(false);
   });
 
   it('rechecks the audit-backed denial source used by the Worker', async () => {

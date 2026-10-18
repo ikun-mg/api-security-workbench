@@ -5,6 +5,7 @@ import type { AuthContext } from '../auth/auth.context.js';
 import { getEnvironment } from '../config/environment.js';
 import { ObservabilityService } from '../observability/observability.service.js';
 import { projectOnlineWindow, type OnlineWindowSourceRow } from './online-rule-window.js';
+import { coverageGapsBetweenReturnedWindows } from './online-rule-coverage.js';
 import { FIXED_ONLINE_RULE_REASONS, FIXED_ONLINE_RULE_VERSION, type FixedOnlineRuleResult } from './online-fixed-rule.js';
 
 interface WindowRow {
@@ -32,7 +33,7 @@ export class OnlineRuleReadService {
     if (!Number.isInteger(limit) || limit < 1 || limit > 20) throw new BadRequestException('limit must be between 1 and 20');
     await this.observability.authorizeSecurityRead(context, projectId, requestId);
     if (getEnvironment().onlineRuleMode !== 'observe') {
-      return { mode: 'DISABLED', source: 'CONFIG', as_of: null, items: [] };
+      return { mode: 'DISABLED', source: 'CONFIG', as_of: null, coverage_gaps: [], items: [] };
     }
 
     return this.dataSource.transaction('REPEATABLE READ', async (manager) => {
@@ -78,6 +79,8 @@ export class OnlineRuleReadService {
           last_verified_at: window.last_verified_at });
       }
       return { mode: 'OBSERVE', source: 'REAL_POSTGRESQL_LOCAL_CANDIDATE', as_of,
+        coverage_scope: 'BETWEEN_RETURNED_SAME_POLICY_WINDOWS_ONLY',
+        coverage_gaps: coverageGapsBetweenReturnedWindows(windows),
         channel: safeChannel(channelRows[0] ?? null), latest_action: safeLatestAction(latestActions[0] ?? null), items };
     });
   }
