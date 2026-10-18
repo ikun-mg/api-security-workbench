@@ -1,5 +1,7 @@
 # EVD-64-001 当前源码隔离 Compose 运行验证
 
+> 2026-10-18 第65轮只读更正：本轮没有验证命名卷持久化。保留的容器挂载显示 `codex-r64_gateway-postgres` 位于 `/var/lib/postgresql/data`，但镜像 PGDATA 为 `/var/lib/postgresql/18/docker`，实际属于父路径 `/var/lib/postgresql` 的匿名卷 `1fcc3ecaac6ca64f87d0d45923410fe57c9c0adcc060dc7804d37b753e031b37`。原“保留命名卷”的记录是真的，但不能据此认定数据库位于该命名卷。旧容器及两卷保留；第65轮修复仅作用于全新隔离环境。
+
 ## 证据元数据
 
 - 日期：2026-10-18（Asia/Shanghai）
@@ -19,7 +21,7 @@
 | --- | --- | --- |
 | Compose 项目 | `codex-r64` | `api-security-control` |
 | 宿主机端口 | `127.0.0.1:13000/13001/18080` | `127.0.0.1:3000/3001/8080` |
-| 数据库 | 新建 `codex-r64_gateway-postgres` disposable volume，15项当前迁移 | 未连接、未查询、未迁移 |
+| 数据库 | 15项迁移实际位于匿名父卷；另有旧路径命名卷（见上述更正） | 未连接、未查询、未迁移 |
 | 上游 | 本地受控 Harness | 未连接真实上游 |
 | 服务 | 双 API、双 Worker、Web、Harness、PostgreSQL | 原七个容器保持 running |
 

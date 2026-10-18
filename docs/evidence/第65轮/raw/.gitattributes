@@ -1,0 +1,3 @@
+# Preserve command output byte-for-byte, including Docker's trailing spaces.
+commands.txt -text -whitespace
+result.json -text

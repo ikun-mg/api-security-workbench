@@ -49,3 +49,5 @@
 - `scripts/secret-scan.ps1`、`git diff --check`、`scripts/preflight-handoff.ps1 -AllowDirty -SkipRuntime` 通过；静态预检扫描341份Markdown、279条本地链接及11份UML文档，明确 `clean=false`、`runtime_checked=false`。该预检仅作静态仓库检查。
 
 原始运行摘要与环境标识见 [EVD-64-001](../evidence/第64轮/EVD-64-001-当前源码隔离Compose运行验证.md)。
+
+第65轮后续复核：上述命名卷存在，但实际PGDATA归属匿名父卷；本轮未覆盖命名卷持久化或容器重建。第65轮将此缺口纳入TC-N-051，并在EVD-64-001明确订正，保留原运行记录。

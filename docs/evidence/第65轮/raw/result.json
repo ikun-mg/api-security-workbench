@@ -1,0 +1,369 @@
+{
+  "run_id": "b5452248-ea9f-4a7b-92dc-1b08d7dc517f",
+  "project": "codex-verify-b5452248",
+  "started_at": "2026-10-18T04:29:20.816Z",
+  "source_commit": "7931ea407d2a1688b555f1a1c2ea58918af29006",
+  "source_hashes": {
+    "deploy/compose.yaml": "cad5f9c338ae0e2673a1a645a154a190dbb76251e55e6b42ba6d9e6a3ded792f",
+    "deploy/compose.verification.yaml": "53f34cc35525281bcd010d1827023317c20b5f5f3cbdcb93bf70c118ef39786e",
+    "scripts/verify-isolated-compose.mjs": "d9773bb5dad2d7338d45c130e0fcb89029f190b2bf43abb1d64d014c4cd09a06",
+    "scripts/isolated-compose-guards.mjs": "5abc84adef580e67fc5edd127a1de4d72d69167a8a85f89341a94dae4a02e8bd",
+    "package-lock.json": "fe8348c69bb6e1bf961aa0f18d573ecf9bdee3e1de9aca7c954e4a2c912dc5f2",
+    "apps/api/Dockerfile": "bac680728dcf8644d71d4c8789a901d12246d6902cca3b71f2feee9653ed9c94",
+    "apps/web/Dockerfile": "a0b4ba186b545a662883da9df8170197357e937f26a3316a25100bd72e2f270b",
+    "apps/harness/Dockerfile": "471a2d6232e831942bec45927a0dd00f76ee59dce6b1602dd02065fd8cb53381"
+  },
+  "real_upstream": false,
+  "physical_nodes": false,
+  "human_wf09": false,
+  "passed": true,
+  "main_before": [
+    {
+      "id": "f540a273e9acbcd7d34b2cfd07b5222bcdb20a107816aedbca15985344e76574",
+      "name": "/api-security-control-api-1",
+      "image": "sha256:f358a35e9d8fd1b0c8d0b03747b942bf524ed720ce1cd1b1012796b28c20c7b8",
+      "started_at": "2026-10-15T10:34:11.564426808Z",
+      "state": "running",
+      "ports": {
+        "3000/tcp": [
+          {
+            "HostIp": "127.0.0.1",
+            "HostPort": "3000"
+          }
+        ]
+      },
+      "mounts": []
+    },
+    {
+      "id": "c647118d39491e16ec407b6e3d24897c1d711309469fc62679b694b13efc6950",
+      "name": "/api-security-control-api-secondary-1",
+      "image": "sha256:f358a35e9d8fd1b0c8d0b03747b942bf524ed720ce1cd1b1012796b28c20c7b8",
+      "started_at": "2026-10-15T10:34:11.571224869Z",
+      "state": "running",
+      "ports": {
+        "3000/tcp": [
+          {
+            "HostIp": "127.0.0.1",
+            "HostPort": "3001"
+          }
+        ]
+      },
+      "mounts": []
+    },
+    {
+      "id": "3ae334ebf1bd1c6246d8f84d062b689b72f1d29d1f3484a1f771af390e3b443a",
+      "name": "/api-security-control-harness-1",
+      "image": "sha256:d46cd10ae3b328978acd8428c56bfd20a0e04840230e926b57ba7f0df5f4ed49",
+      "started_at": "2026-10-15T10:34:05.347030719Z",
+      "state": "running",
+      "ports": {},
+      "mounts": []
+    },
+    {
+      "id": "820863a2ca294a35461ba4f910afd05e654969b461d2a2281639dbd598aa4015",
+      "name": "/api-security-control-postgres-1",
+      "image": "sha256:aa6eb304ddb6dd26df23d05db4e5cb05af8951cda3e0dc57731b771e0ef4ab29",
+      "started_at": "2026-10-15T10:34:05.35616186Z",
+      "state": "running",
+      "ports": {},
+      "mounts": [
+        {
+          "Type": "volume",
+          "Name": "7e02edb8ddd30944e4ed6e6aed04bc242a2598e6b3106d59b358e645a83645de",
+          "Source": "/var/lib/docker/volumes/7e02edb8ddd30944e4ed6e6aed04bc242a2598e6b3106d59b358e645a83645de/_data",
+          "Destination": "/var/lib/postgresql",
+          "Driver": "local",
+          "Mode": "z",
+          "RW": true,
+          "Propagation": ""
+        },
+        {
+          "Type": "volume",
+          "Name": "api-security-control_gateway-postgres",
+          "Source": "/var/lib/docker/volumes/api-security-control_gateway-postgres/_data",
+          "Destination": "/var/lib/postgresql/data",
+          "Driver": "local",
+          "Mode": "rw",
+          "RW": true,
+          "Propagation": ""
+        }
+      ]
+    },
+    {
+      "id": "a8e5c48c92c9b451b9e56f4ec6c2f4527048bc977f05af25e7c0b73e1e21bddf",
+      "name": "/api-security-control-web-1",
+      "image": "sha256:b1682377b03fe15a348b424faf8d90d46661d271ded723a654daf588ceaf195b",
+      "started_at": "2026-10-17T03:16:38.624744737Z",
+      "state": "running",
+      "ports": {
+        "8080/tcp": [
+          {
+            "HostIp": "127.0.0.1",
+            "HostPort": "8080"
+          }
+        ]
+      },
+      "mounts": []
+    },
+    {
+      "id": "fecd4ca96539a4ac6f1c78f42f6a6d9dc42ac1026a4de64877f186810070cc8f",
+      "name": "/api-security-control-worker-1",
+      "image": "sha256:f358a35e9d8fd1b0c8d0b03747b942bf524ed720ce1cd1b1012796b28c20c7b8",
+      "started_at": "2026-10-15T10:34:11.196535367Z",
+      "state": "running",
+      "ports": {},
+      "mounts": []
+    },
+    {
+      "id": "d70a22cf4f8ee1067209129f40efe4ae37edf4c6bbfb9acf3590e32807ea8a3a",
+      "name": "/api-security-control-worker-secondary-1",
+      "image": "sha256:f358a35e9d8fd1b0c8d0b03747b942bf524ed720ce1cd1b1012796b28c20c7b8",
+      "started_at": "2026-10-15T10:34:11.199030206Z",
+      "state": "running",
+      "ports": {},
+      "mounts": []
+    }
+  ],
+  "old_config_rejected": true,
+  "images": {
+    "api": "sha256:04d45fba39e0985444f4bd6da1d8de837e8d0b9077120a9b7940c30b30bef168",
+    "harness": "sha256:8939bf63a75df3eb8d1692c252f9e3c9e019141684cf735cbe7f834206211d68",
+    "web": "sha256:fe0982b3a6690ed900b8d617dd126764b537d94117416d81781c16ef96fbf7ac"
+  },
+  "migrations_before": 0,
+  "migrations": [
+    "InitialFoundation1760000000000",
+    "AccessFoundation1760100000000",
+    "TokenStatus1760101000000",
+    "UpstreamProbes1760102000000",
+    "GatewayFoundation1760200000000",
+    "AutomationFoundation1760300000000",
+    "AutomationDeadline1760301000000",
+    "ObservabilityFoundation1760400000000",
+    "AuditIntegrity1760500000000",
+    "AuthenticationProtection1760600000000",
+    "ManualDispositions1760700000000",
+    "OnlineRuleObservation1760800000000",
+    "OnlineRuleHashRecheck1760900000000",
+    "OnlineRuleProjectDenials1761000000000",
+    "OnlineRuleActions1761100000000"
+  ],
+  "application_containers_before_migration": 0,
+  "storage_before": {
+    "volume": "codex-verify-b5452248_gateway-postgres",
+    "target": "/var/lib/postgresql",
+    "data_directory": "/var/lib/postgresql/18/docker"
+  },
+  "storage_after": {
+    "volume": "codex-verify-b5452248_gateway-postgres",
+    "target": "/var/lib/postgresql",
+    "data_directory": "/var/lib/postgresql/18/docker"
+  },
+  "persistence": {
+    "old_container": "8c46dbec144f9cca3afd0cb1fa2afdbb19470c46598b7d4694aa771052e6786d",
+    "new_container": "57b4ec9fe403b5bdea83c2fc8cfdca71a599d4385d22faa5dfe0676dcef8ed11",
+    "marker_retained": true,
+    "migrations_retained": true
+  },
+  "http": [
+    {
+      "url": "http://127.0.0.1:13000/api/v1/health/live",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:13000/api/v1/health/ready",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:13001/api/v1/health/live",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:13001/api/v1/health/ready",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:18080/",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:18080/assets/index-CK8B0tDb.js",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:18080/api/v1/auth/me",
+      "status": 401
+    }
+  ],
+  "harness": {
+    "status": 200,
+    "body": {
+      "status": "ready",
+      "capability": "responses"
+    }
+  },
+  "recent_heartbeats": 4,
+  "workers": [
+    {
+      "service": "worker",
+      "state": "running",
+      "restarts": 0
+    },
+    {
+      "service": "worker-secondary",
+      "state": "running",
+      "restarts": 0
+    }
+  ],
+  "startup_without_schema_errors": true,
+  "checks_passed": true,
+  "retained_containers": [
+    {
+      "id": "b941bac930be28a74c559a0e5ff8cd60e1874c6ef373375147840c64e6a5fdb5",
+      "name": "/codex-verify-b5452248-web-1",
+      "state": "exited"
+    },
+    {
+      "id": "dcfcc9d4e6270eda51a876f38d188e17bd8c10a0a52793adb078a2a9dd0be77a",
+      "name": "/codex-verify-b5452248-harness-1",
+      "state": "exited"
+    },
+    {
+      "id": "1325dd5474cba80d16b536e5df4d170c5dc69b1c1d34d37dafa1ee2efbca406f",
+      "name": "/codex-verify-b5452248-api-secondary-1",
+      "state": "exited"
+    },
+    {
+      "id": "f79e2e531fa029f85fb75f985db9f4e695555e568e621a682beb0769b85ad923",
+      "name": "/codex-verify-b5452248-worker-1",
+      "state": "exited"
+    },
+    {
+      "id": "8eeadb16436a051ecb1ea36e60bafa1fc64f125d157332cf6fd6557a2a5d148c",
+      "name": "/codex-verify-b5452248-api-1",
+      "state": "exited"
+    },
+    {
+      "id": "ee5d208b60ece71751289cafe526593f9739ac522db80c5701706ceb3e34a8d2",
+      "name": "/codex-verify-b5452248-worker-secondary-1",
+      "state": "exited"
+    },
+    {
+      "id": "57b4ec9fe403b5bdea83c2fc8cfdca71a599d4385d22faa5dfe0676dcef8ed11",
+      "name": "/codex-verify-b5452248-postgres-1",
+      "state": "exited"
+    }
+  ],
+  "retained_volume": "codex-verify-b5452248_gateway-postgres",
+  "ports_released": true,
+  "main_after": [
+    {
+      "id": "f540a273e9acbcd7d34b2cfd07b5222bcdb20a107816aedbca15985344e76574",
+      "name": "/api-security-control-api-1",
+      "image": "sha256:f358a35e9d8fd1b0c8d0b03747b942bf524ed720ce1cd1b1012796b28c20c7b8",
+      "started_at": "2026-10-15T10:34:11.564426808Z",
+      "state": "running",
+      "ports": {
+        "3000/tcp": [
+          {
+            "HostIp": "127.0.0.1",
+            "HostPort": "3000"
+          }
+        ]
+      },
+      "mounts": []
+    },
+    {
+      "id": "c647118d39491e16ec407b6e3d24897c1d711309469fc62679b694b13efc6950",
+      "name": "/api-security-control-api-secondary-1",
+      "image": "sha256:f358a35e9d8fd1b0c8d0b03747b942bf524ed720ce1cd1b1012796b28c20c7b8",
+      "started_at": "2026-10-15T10:34:11.571224869Z",
+      "state": "running",
+      "ports": {
+        "3000/tcp": [
+          {
+            "HostIp": "127.0.0.1",
+            "HostPort": "3001"
+          }
+        ]
+      },
+      "mounts": []
+    },
+    {
+      "id": "3ae334ebf1bd1c6246d8f84d062b689b72f1d29d1f3484a1f771af390e3b443a",
+      "name": "/api-security-control-harness-1",
+      "image": "sha256:d46cd10ae3b328978acd8428c56bfd20a0e04840230e926b57ba7f0df5f4ed49",
+      "started_at": "2026-10-15T10:34:05.347030719Z",
+      "state": "running",
+      "ports": {},
+      "mounts": []
+    },
+    {
+      "id": "820863a2ca294a35461ba4f910afd05e654969b461d2a2281639dbd598aa4015",
+      "name": "/api-security-control-postgres-1",
+      "image": "sha256:aa6eb304ddb6dd26df23d05db4e5cb05af8951cda3e0dc57731b771e0ef4ab29",
+      "started_at": "2026-10-15T10:34:05.35616186Z",
+      "state": "running",
+      "ports": {},
+      "mounts": [
+        {
+          "Type": "volume",
+          "Name": "7e02edb8ddd30944e4ed6e6aed04bc242a2598e6b3106d59b358e645a83645de",
+          "Source": "/var/lib/docker/volumes/7e02edb8ddd30944e4ed6e6aed04bc242a2598e6b3106d59b358e645a83645de/_data",
+          "Destination": "/var/lib/postgresql",
+          "Driver": "local",
+          "Mode": "z",
+          "RW": true,
+          "Propagation": ""
+        },
+        {
+          "Type": "volume",
+          "Name": "api-security-control_gateway-postgres",
+          "Source": "/var/lib/docker/volumes/api-security-control_gateway-postgres/_data",
+          "Destination": "/var/lib/postgresql/data",
+          "Driver": "local",
+          "Mode": "rw",
+          "RW": true,
+          "Propagation": ""
+        }
+      ]
+    },
+    {
+      "id": "a8e5c48c92c9b451b9e56f4ec6c2f4527048bc977f05af25e7c0b73e1e21bddf",
+      "name": "/api-security-control-web-1",
+      "image": "sha256:b1682377b03fe15a348b424faf8d90d46661d271ded723a654daf588ceaf195b",
+      "started_at": "2026-10-17T03:16:38.624744737Z",
+      "state": "running",
+      "ports": {
+        "8080/tcp": [
+          {
+            "HostIp": "127.0.0.1",
+            "HostPort": "8080"
+          }
+        ]
+      },
+      "mounts": []
+    },
+    {
+      "id": "fecd4ca96539a4ac6f1c78f42f6a6d9dc42ac1026a4de64877f186810070cc8f",
+      "name": "/api-security-control-worker-1",
+      "image": "sha256:f358a35e9d8fd1b0c8d0b03747b942bf524ed720ce1cd1b1012796b28c20c7b8",
+      "started_at": "2026-10-15T10:34:11.196535367Z",
+      "state": "running",
+      "ports": {},
+      "mounts": []
+    },
+    {
+      "id": "d70a22cf4f8ee1067209129f40efe4ae37edf4c6bbfb9acf3590e32807ea8a3a",
+      "name": "/api-security-control-worker-secondary-1",
+      "image": "sha256:f358a35e9d8fd1b0c8d0b03747b942bf524ed720ce1cd1b1012796b28c20c7b8",
+      "started_at": "2026-10-15T10:34:11.199030206Z",
+      "state": "running",
+      "ports": {},
+      "mounts": []
+    }
+  ],
+  "main_unchanged": true,
+  "finished_at": "2026-10-18T04:30:55.298Z",
+  "command_log_sha256": "e950cf519deee2f8586e3ec217ba1419fb446fa6f2d667bd6f4e5a5a5123882c"
+}

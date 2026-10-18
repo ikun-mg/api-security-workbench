@@ -1,0 +1,1140 @@
+2026-10-18T04:29:21.050Z docker ["ps","-aq","--filter","label=com.docker.compose.project=api-security-control"]
+a8e5c48c92c9
+d70a22cf4f8e
+c647118d3949
+f540a273e9ac
+3ae334ebf1bd
+fecd4ca96539
+820863a2ca29
+
+exit=0
+2026-10-18T04:29:21.414Z docker ["inspect","a8e5c48c92c9"]
+output omitted: contains environment or full configuration; exit=0
+2026-10-18T04:29:21.705Z docker ["inspect","d70a22cf4f8e"]
+output omitted: contains environment or full configuration; exit=0
+2026-10-18T04:29:22.011Z docker ["inspect","c647118d3949"]
+output omitted: contains environment or full configuration; exit=0
+2026-10-18T04:29:22.313Z docker ["inspect","f540a273e9ac"]
+output omitted: contains environment or full configuration; exit=0
+2026-10-18T04:29:22.603Z docker ["inspect","3ae334ebf1bd"]
+output omitted: contains environment or full configuration; exit=0
+2026-10-18T04:29:22.894Z docker ["inspect","fecd4ca96539"]
+output omitted: contains environment or full configuration; exit=0
+2026-10-18T04:29:23.203Z docker ["inspect","820863a2ca29"]
+output omitted: contains environment or full configuration; exit=0
+2026-10-18T04:29:23.582Z docker ["ps","-aq","--filter","label=com.docker.compose.project=codex-verify-b5452248"]
+
+exit=0
+2026-10-18T04:29:23.896Z docker ["volume","ls","-q","--filter","name=^codex-verify-b5452248_gateway-postgres$"]
+
+exit=0
+2026-10-18T04:29:24.209Z docker ["network","ls","-q","--filter","label=com.docker.compose.project=codex-verify-b5452248"]
+
+exit=0
+2026-10-18T04:29:24.593Z docker ["compose","-p","codex-verify-b5452248","-f","deploy/compose.yaml","config","--format","json"]
+output omitted: contains environment or full configuration; exit=0
+2026-10-18T04:29:25.312Z docker ["compose","-p","codex-verify-b5452248","-f","deploy/compose.yaml","-f","deploy/compose.verification.yaml","--profile","multi-instance","--profile","multi-worker","--profile","tools","config","--format","json"]
+output omitted: contains environment or full configuration; exit=0
+2026-10-18T04:29:25.954Z docker ["compose","-p","codex-verify-b5452248","-f","deploy/compose.yaml","-f","deploy/compose.verification.yaml","--profile","multi-instance","--profile","multi-worker","--profile","tools","build","api"]
+#1 [internal] load local bake definitions
+#1 reading from stdin 594B 0.1s done
+#1 DONE 0.1s
+
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile:
+#2 transferring dockerfile: 1.50kB 0.0s done
+#2 DONE 0.4s
+
+#3 [internal] load metadata for docker.io/library/node:24.13.0-bookworm-slim
+#3 DONE 0.1s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 195B 0.0s done
+#4 DONE 0.1s
+
+#5 [internal] load build context
+#5 DONE 0.0s
+
+#6 [build  1/10] FROM docker.io/library/node:24.13.0-bookworm-slim@sha256:4660b1ca8b28d6d1906fd644abe34b2ed81d15434d26d845ef0aced307cf4b6f
+#6 resolve docker.io/library/node:24.13.0-bookworm-slim@sha256:4660b1ca8b28d6d1906fd644abe34b2ed81d15434d26d845ef0aced307cf4b6f 0.1s done
+#6 DONE 0.1s
+
+#5 [internal] load build context
+#5 transferring context: 520.71kB 0.4s done
+#5 DONE 0.4s
+
+#7 [runtime 5/8] COPY --from=build /workspace/apps/api/package.json ./apps/api/package.json
+#7 CACHED
+
+#8 [runtime 3/8] COPY --from=production-dependencies /workspace/node_modules ./node_modules
+#8 CACHED
+
+#9 [build  9/10] COPY scripts/experiments scripts/experiments
+#9 CACHED
+
+#10 [build 10/10] RUN npm run build --workspace @secure-gateway/api     && cp -R apps/api/dist /tmp/api-dist
+#10 CACHED
+
+#11 [production-dependencies 7/7] RUN npm install --global npm@11.19.1 --no-audit --no-fund     && npm ci --omit=dev --no-audit --no-fund
+#11 CACHED
+
+#12 [build  8/10] COPY apps/api apps/api
+#12 CACHED
+
+#13 [runtime 7/8] COPY --from=build /workspace/scripts/experiments ./scripts/experiments
+#13 CACHED
+
+#14 [build  4/10] COPY apps/api/package.json apps/api/package.json
+#14 CACHED
+
+#15 [build  6/10] COPY apps/web/package.json apps/web/package.json
+#15 CACHED
+
+#16 [build  5/10] COPY apps/harness/package.json apps/harness/package.json
+#16 CACHED
+
+#17 [build  2/10] WORKDIR /workspace
+#17 CACHED
+
+#18 [build  7/10] RUN npm install --global npm@11.19.1 --no-audit --no-fund     && npm ci --no-audit --no-fund
+#18 CACHED
+
+#19 [runtime 6/8] COPY --from=build /tmp/api-dist ./apps/api/dist
+#19 CACHED
+
+#20 [runtime 4/8] COPY --from=build /workspace/package.json ./package.json
+#20 CACHED
+
+#21 [build  3/10] COPY package.json package-lock.json ./
+#21 CACHED
+
+#22 [runtime 8/8] RUN mkdir -p /workspace/reports/experiments && chown -R node:node /workspace/reports
+#22 CACHED
+
+#23 exporting to image
+#23 exporting layers 0.0s done
+#23 exporting manifest sha256:cb6c148977b2a1b395e8faafde99208963be9cb419b4eb757fbd3d449a4c7008 0.0s done
+#23 exporting config sha256:e45def3bdea57dc78d8881e253f81cd9f3c44b43bb4974f7a0aade0101e145cf 0.0s done
+#23 exporting attestation manifest sha256:dc53792cbdc6a8244e1c5fe40af0914ada5a2033ae079d00a952598251c0f6e3 0.1s done
+#23 exporting manifest list sha256:04d45fba39e0985444f4bd6da1d8de837e8d0b9077120a9b7940c30b30bef168
+#23 exporting manifest list sha256:04d45fba39e0985444f4bd6da1d8de837e8d0b9077120a9b7940c30b30bef168 0.0s done
+#23 naming to docker.io/library/codex-verify-b5452248-api:local done
+#23 unpacking to docker.io/library/codex-verify-b5452248-api:local 0.0s done
+#23 DONE 0.4s
+
+#24 resolving provenance for metadata file
+#24 DONE 0.0s
+ Image codex-verify-b5452248-api:local Building 
+ Image codex-verify-b5452248-api:local Built 
+
+exit=0
+2026-10-18T04:29:30.666Z docker ["compose","-p","codex-verify-b5452248","-f","deploy/compose.yaml","-f","deploy/compose.verification.yaml","--profile","multi-instance","--profile","multi-worker","--profile","tools","build","harness"]
+#1 [internal] load local bake definitions
+#1 reading from stdin 614B 0.1s done
+#1 DONE 0.1s
+
+#2 [internal] load build definition from Dockerfile
+#2 DONE 0.0s
+
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile: 649B 0.0s done
+#2 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/node:24.13.0-bookworm-slim
+#3 DONE 0.1s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 195B done
+#4 DONE 0.0s
+
+#5 [internal] load build context
+#5 DONE 0.0s
+
+#6 [build 1/9] FROM docker.io/library/node:24.13.0-bookworm-slim@sha256:4660b1ca8b28d6d1906fd644abe34b2ed81d15434d26d845ef0aced307cf4b6f
+#6 resolve docker.io/library/node:24.13.0-bookworm-slim@sha256:4660b1ca8b28d6d1906fd644abe34b2ed81d15434d26d845ef0aced307cf4b6f 0.1s done
+#6 DONE 0.1s
+
+#5 [internal] load build context
+#5 transferring context: 13.78kB 0.0s done
+#5 DONE 0.1s
+
+#7 [build 6/9] COPY apps/web/package.json apps/web/package.json
+#7 CACHED
+
+#8 [build 9/9] RUN npm run build --workspace @secure-gateway/harness
+#8 CACHED
+
+#9 [build 2/9] WORKDIR /workspace
+#9 CACHED
+
+#10 [build 3/9] COPY package.json package-lock.json ./
+#10 CACHED
+
+#11 [build 5/9] COPY apps/harness/package.json apps/harness/package.json
+#11 CACHED
+
+#12 [runtime 2/3] WORKDIR /app
+#12 CACHED
+
+#13 [build 7/9] RUN npm install --global npm@11.19.1 --no-audit --no-fund     && npm ci --no-audit --no-fund
+#13 CACHED
+
+#14 [build 8/9] COPY apps/harness apps/harness
+#14 CACHED
+
+#15 [build 4/9] COPY apps/api/package.json apps/api/package.json
+#15 CACHED
+
+#16 [runtime 3/3] COPY --from=build /workspace/apps/harness/dist ./dist
+#16 CACHED
+
+#17 exporting to image
+#17 exporting layers 0.0s done
+#17 exporting manifest sha256:871a9fd3c4a8aa0d1a20b98adba258aaa5c7c68142f26019b8b6440320214592 0.0s done
+#17 exporting config sha256:187cb16ce8b0da02b0f7c86857a59b67e0bc3b396c1b73707a245c2f67308374 0.1s done
+#17 exporting attestation manifest sha256:79cea2a5ed59cfd482ec7dbe0d19a3c417fb0eea20aad0ab40f7d8d73ed75d64
+#17 exporting attestation manifest sha256:79cea2a5ed59cfd482ec7dbe0d19a3c417fb0eea20aad0ab40f7d8d73ed75d64 0.2s done
+#17 exporting manifest list sha256:8939bf63a75df3eb8d1692c252f9e3c9e019141684cf735cbe7f834206211d68
+#17 exporting manifest list sha256:8939bf63a75df3eb8d1692c252f9e3c9e019141684cf735cbe7f834206211d68 0.1s done
+#17 naming to docker.io/library/codex-verify-b5452248-harness:local 0.0s done
+#17 unpacking to docker.io/library/codex-verify-b5452248-harness:local 0.0s done
+#17 DONE 0.8s
+
+#18 resolving provenance for metadata file
+#18 DONE 0.0s
+ Image codex-verify-b5452248-harness:local Building 
+ Image codex-verify-b5452248-harness:local Built 
+
+exit=0
+2026-10-18T04:29:34.479Z docker ["compose","-p","codex-verify-b5452248","-f","deploy/compose.yaml","-f","deploy/compose.verification.yaml","--profile","multi-instance","--profile","multi-worker","--profile","tools","build","web"]
+#1 [internal] load local bake definitions
+#1 reading from stdin 1.09kB 0.1s done
+#1 DONE 0.1s
+
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile: 620B 0.0s done
+#2 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/node:24.13.0-bookworm-slim
+#3 DONE 0.1s
+
+#4 [internal] load metadata for docker.io/library/nginx:1.29.3-alpine
+#4 DONE 0.2s
+
+#5 [internal] load .dockerignore
+#5 transferring context: 195B 0.0s done
+#5 DONE 0.0s
+
+#6 [internal] load build context
+#6 DONE 0.0s
+
+#7 [build 1/9] FROM docker.io/library/node:24.13.0-bookworm-slim@sha256:4660b1ca8b28d6d1906fd644abe34b2ed81d15434d26d845ef0aced307cf4b6f
+#7 resolve docker.io/library/node:24.13.0-bookworm-slim@sha256:4660b1ca8b28d6d1906fd644abe34b2ed81d15434d26d845ef0aced307cf4b6f 0.1s done
+#7 DONE 0.1s
+
+#8 [stage-1 1/3] FROM docker.io/library/nginx:1.29.3-alpine@sha256:b3c656d55d7ad751196f21b7fd2e8d4da9cb430e32f646adcf92441b72f82b14
+#8 resolve docker.io/library/nginx:1.29.3-alpine@sha256:b3c656d55d7ad751196f21b7fd2e8d4da9cb430e32f646adcf92441b72f82b14 0.1s done
+#8 DONE 0.1s
+
+#6 [internal] load build context
+#6 transferring context: 142.07kB 0.2s done
+#6 DONE 0.2s
+
+#9 [build 7/9] RUN npm install --global npm@11.19.1 --no-audit --no-fund     && npm ci --no-audit --no-fund
+#9 CACHED
+
+#10 [build 8/9] COPY apps/web apps/web
+#10 CACHED
+
+#11 [build 9/9] RUN npm run build --workspace @secure-gateway/web
+#11 CACHED
+
+#12 [build 2/9] WORKDIR /workspace
+#12 CACHED
+
+#13 [build 4/9] COPY apps/api/package.json apps/api/package.json
+#13 CACHED
+
+#14 [build 3/9] COPY package.json package-lock.json ./
+#14 CACHED
+
+#15 [stage-1 2/3] COPY apps/web/nginx.conf /etc/nginx/conf.d/default.conf
+#15 CACHED
+
+#16 [build 5/9] COPY apps/harness/package.json apps/harness/package.json
+#16 CACHED
+
+#17 [build 6/9] COPY apps/web/package.json apps/web/package.json
+#17 CACHED
+
+#18 [stage-1 3/3] COPY --from=build /workspace/apps/web/dist /usr/share/nginx/html
+#18 CACHED
+
+#19 exporting to image
+#19 exporting layers 0.0s done
+#19 exporting manifest sha256:63f2ce947e6daa8a2b23dddb142da3c17834d7b3b79ac12864e77f7dd1c892e3 0.0s done
+#19 exporting config sha256:a8b5788946ecb4c73380cd199bf49da6ce46e104460ef41dba16a1a79eddd7c9 0.1s done
+#19 exporting attestation manifest sha256:a4c1e03dbfa10cf1a8864d0d3214a834cdff54645acf77eed159229e32fcab6f 0.1s done
+#19 exporting manifest list sha256:fe0982b3a6690ed900b8d617dd126764b537d94117416d81781c16ef96fbf7ac
+#19 exporting manifest list sha256:fe0982b3a6690ed900b8d617dd126764b537d94117416d81781c16ef96fbf7ac 0.0s done
+#19 naming to docker.io/library/codex-verify-b5452248-web:local done
+#19 unpacking to docker.io/library/codex-verify-b5452248-web:local 0.0s done
+#19 DONE 0.5s
+
+#20 resolving provenance for metadata file
+#20 DONE 0.0s
+ Image codex-verify-b5452248-web:local Building 
+ Image codex-verify-b5452248-web:local Built 
+
+exit=0
+2026-10-18T04:29:38.493Z docker ["image","inspect","codex-verify-b5452248-api:local","--format","{{.Id}}"]
+sha256:04d45fba39e0985444f4bd6da1d8de837e8d0b9077120a9b7940c30b30bef168
+
+exit=0
+2026-10-18T04:29:38.886Z docker ["image","inspect","codex-verify-b5452248-harness:local","--format","{{.Id}}"]
+sha256:8939bf63a75df3eb8d1692c252f9e3c9e019141684cf735cbe7f834206211d68
+
+exit=0
+2026-10-18T04:29:39.273Z docker ["image","inspect","codex-verify-b5452248-web:local","--format","{{.Id}}"]
+sha256:fe0982b3a6690ed900b8d617dd126764b537d94117416d81781c16ef96fbf7ac
+
+exit=0
+2026-10-18T04:29:39.653Z docker ["compose","-p","codex-verify-b5452248","-f","deploy/compose.yaml","-f","deploy/compose.verification.yaml","--profile","multi-instance","--profile","multi-worker","--profile","tools","up","-d","--no-build","--pull","never","--wait","--wait-timeout","60","postgres"]
+ Network codex-verify-b5452248_authority Creating 
+ Network codex-verify-b5452248_authority Created 
+ Volume codex-verify-b5452248_gateway-postgres Creating 
+ Volume codex-verify-b5452248_gateway-postgres Created 
+ Container codex-verify-b5452248-postgres-1 Creating 
+ Container codex-verify-b5452248-postgres-1 Created 
+ Container codex-verify-b5452248-postgres-1 Starting 
+ Container codex-verify-b5452248-postgres-1 Started 
+ Container codex-verify-b5452248-postgres-1 Waiting 
+ Container codex-verify-b5452248-postgres-1 Healthy 
+
+exit=0
+2026-10-18T04:29:47.105Z docker ["compose","-p","codex-verify-b5452248","-f","deploy/compose.yaml","-f","deploy/compose.verification.yaml","--profile","multi-instance","--profile","multi-worker","--profile","tools","ps","-q","postgres"]
+8c46dbec144f9cca3afd0cb1fa2afdbb19470c46598b7d4694aa771052e6786d
+
+exit=0
+2026-10-18T04:29:47.820Z docker ["compose","-p","codex-verify-b5452248","-f","deploy/compose.yaml","-f","deploy/compose.verification.yaml","--profile","multi-instance","--profile","multi-worker","--profile","tools","exec","-T","postgres","psql","-U","gateway","-d","gateway","-At","-v","ON_ERROR_STOP=1","-c","SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_name='migrations'"]
+0
+
+exit=0
+2026-10-18T04:29:48.722Z docker ["ps","-aq","--filter","label=com.docker.compose.project=codex-verify-b5452248"]
+8c46dbec144f
+
+exit=0
+2026-10-18T04:29:49.026Z docker ["inspect","8c46dbec144f"]
+output omitted: contains environment or full configuration; exit=0
+2026-10-18T04:29:49.312Z docker ["compose","-p","codex-verify-b5452248","-f","deploy/compose.yaml","-f","deploy/compose.verification.yaml","--profile","multi-instance","--profile","multi-worker","--profile","tools","run","--rm","--no-deps","migrate"]
+query: SELECT version()
+query: SELECT * FROM current_schema()
+query: SELECT * FROM "information_schema"."tables" WHERE "table_schema" = 'public' AND "table_name" = 'migrations'
+query: CREATE TABLE "migrations" ("id" SERIAL NOT NULL, "timestamp" bigint NOT NULL, "name" character varying NOT NULL, CONSTRAINT "PK_8c82d7f526340ab734260ea46be" PRIMARY KEY ("id"))
+query: SELECT * FROM "migrations" "migrations" ORDER BY "id" DESC
+0 migrations are already loaded in the database.
+15 migrations were found in the source code.
+15 migrations are new migrations must be executed.
+query: START TRANSACTION
+query: 
+      CREATE TABLE system_nodes (
+        id uuid PRIMARY KEY,
+        instance_id varchar(128) NOT NULL UNIQUE,
+        role varchar(32) NOT NULL,
+        last_seen_at timestamptz NOT NULL,
+        metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+        created_at timestamptz NOT NULL DEFAULT now()
+      )
+    
+query: INSERT INTO "migrations"("timestamp", "name") VALUES ($1, $2) -- PARAMETERS: [1760000000000,"InitialFoundation1760000000000"]
+Migration InitialFoundation1760000000000 has been executed successfully.
+query: 
+      CREATE TABLE users (
+        id uuid PRIMARY KEY,
+        email varchar(320) NOT NULL UNIQUE,
+        password_hash text NOT NULL,
+        status varchar(32) NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'DISABLED')),
+        system_role varchar(32) NOT NULL DEFAULT 'NONE' CHECK (system_role IN ('SYSTEM_ADMIN', 'NONE')),
+        mfa_ciphertext text,
+        mfa_nonce varchar(64),
+        mfa_auth_tag varchar(64),
+        mfa_confirmed_at timestamptz,
+        mfa_last_step bigint,
+        created_at timestamptz NOT NULL DEFAULT now(),
+        updated_at timestamptz NOT NULL DEFAULT now(),
+        CHECK ((mfa_ciphertext IS NULL AND mfa_nonce IS NULL AND mfa_auth_tag IS NULL) OR
+               (mfa_ciphertext IS NOT NULL AND mfa_nonce IS NOT NULL AND mfa_auth_tag IS NOT NULL))
+      );
+      CREATE TABLE user_sessions (
+        id uuid PRIMARY KEY,
+        user_id uuid NOT NULL REFERENCES users(id),
+        token_digest bytea NOT NULL UNIQUE,
+        expires_at timestamptz NOT NULL,
+        revoked_at timestamptz,
+        reauthenticated_at timestamptz,
+        last_seen_at timestamptz NOT NULL,
+        created_at timestamptz NOT NULL DEFAULT now()
+      );
+      CREATE INDEX idx_user_sessions_user ON user_sessions(user_id);
+      CREATE TABLE projects (
+        id uuid PRIMARY KEY,
+        slug varchar(64) NOT NULL UNIQUE,
+        name varchar(160) NOT NULL,
+        status varchar(32) NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'DISABLED')),
+        created_by uuid NOT NULL REFERENCES users(id),
+        created_at timestamptz NOT NULL DEFAULT now(),
+        updated_at timestamptz NOT NULL DEFAULT now()
+      );
+      CREATE TABLE memberships (
+        id uuid PRIMARY KEY,
+        project_id uuid NOT NULL REFERENCES projects(id),
+        user_id uuid NOT NULL REFERENCES users(id),
+        role varchar(32) NOT NULL CHECK (role IN ('PROJECT_OWNER', 'PROJECT_MEMBER', 'AUDITOR')),
+        created_by uuid NOT NULL REFERENCES users(id),
+        created_at timestamptz NOT NULL DEFAULT now(),
+        updated_at timestamptz NOT NULL DEFAULT now(),
+        UNIQUE(project_id, user_id)
+      );
+      CREATE INDEX idx_memberships_user ON memberships(user_id);
+      CREATE TABLE project_tokens (
+        id uuid PRIMARY KEY,
+        project_id uuid NOT NULL REFERENCES projects(id),
+        name varchar(128) NOT NULL,
+        token_digest bytea NOT NULL UNIQUE,
+        display_prefix varchar(12) NOT NULL,
+        display_suffix varchar(8) NOT NULL,
+        expires_at timestamptz NOT NULL,
+        revoked_at timestamptz,
+        created_by uuid NOT NULL REFERENCES users(id),
+        created_at timestamptz NOT NULL DEFAULT now()
+      );
+      CREATE INDEX idx_project_tokens_project ON project_tokens(project_id);
+      CREATE TABLE upstream_services (
+        id uuid PRIMARY KEY,
+        project_id uuid NOT NULL REFERENCES projects(id),
+        kind varchar(32) NOT NULL CHECK (kind = 'OPENAI_RESPONSES'),
+        base_url varchar(512) NOT NULL,
+        allowed_model varchar(128) NOT NULL,
+        status varchar(32) NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'DISABLED')),
+        updated_by uuid NOT NULL REFERENCES users(id),
+        created_at timestamptz NOT NULL DEFAULT now(),
+        updated_at timestamptz NOT NULL DEFAULT now(),
+        UNIQUE(project_id, kind)
+      );
+      CREATE TABLE upstream_credentials (
+        id uuid PRIMARY KEY,
+        project_id uuid NOT NULL REFERENCES projects(id),
+        upstream_service_id uuid NOT NULL REFERENCES upstream_services(id),
+        ciphertext text NOT NULL,
+        nonce varchar(64) NOT NULL,
+        auth_tag varchar(64) NOT NULL,
+        key_version integer NOT NULL DEFAULT 1,
+        rotated_by uuid NOT NULL REFERENCES users(id),
+        superseded_at timestamptz,
+        created_at timestamptz NOT NULL DEFAULT now()
+      );
+      CREATE INDEX idx_upstream_credentials_active ON upstream_credentials(project_id, upstream_service_id) WHERE superseded_at IS NULL;
+      CREATE TABLE policy_versions (
+        id uuid PRIMARY KEY,
+        project_id uuid NOT NULL REFERENCES projects(id),
+        version integer NOT NULL CHECK (version > 0),
+        allowed_endpoint varchar(128) NOT NULL CHECK (allowed_endpoint = '/v1/responses'),
+        allowed_model varchar(128) NOT NULL,
+        max_requests_per_minute integer NOT NULL CHECK (max_requests_per_minute BETWEEN 1 AND 10000),
+        max_concurrency integer NOT NULL CHECK (max_concurrency BETWEEN 1 AND 1000),
+        max_input_chars integer NOT NULL CHECK (max_input_chars BETWEEN 1 AND 1000000),
+        effective_at timestamptz NOT NULL,
+        created_by uuid NOT NULL REFERENCES users(id),
+        created_at timestamptz NOT NULL DEFAULT now(),
+        UNIQUE(project_id, version)
+      );
+      CREATE TABLE audit_events (
+        id uuid PRIMARY KEY,
+        project_id uuid REFERENCES projects(id),
+        actor_user_id uuid REFERENCES users(id),
+        request_id varchar(128) NOT NULL,
+        action varchar(128) NOT NULL,
+        outcome varchar(64) NOT NULL,
+        resource_type varchar(64) NOT NULL,
+        resource_id varchar(128),
+        metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+        created_at timestamptz NOT NULL DEFAULT now()
+      );
+      CREATE INDEX idx_audit_project_time ON audit_events(project_id, created_at DESC);
+      CREATE INDEX idx_audit_request ON audit_events(request_id);
+    
+query: INSERT INTO "migrations"("timestamp", "name") VALUES ($1, $2) -- PARAMETERS: [1760100000000,"AccessFoundation1760100000000"]
+Migration AccessFoundation1760100000000 has been executed successfully.
+query: 
+      ALTER TABLE project_tokens
+        ADD COLUMN status varchar(32) NOT NULL DEFAULT 'ACTIVE',
+        ADD CONSTRAINT chk_project_tokens_status CHECK (status IN ('ACTIVE', 'DISABLED'));
+    
+query: INSERT INTO "migrations"("timestamp", "name") VALUES ($1, $2) -- PARAMETERS: [1760101000000,"TokenStatus1760101000000"]
+Migration TokenStatus1760101000000 has been executed successfully.
+query: 
+      CREATE TABLE upstream_probes (
+        id uuid PRIMARY KEY,
+        project_id uuid NOT NULL REFERENCES projects(id),
+        upstream_service_id uuid NOT NULL REFERENCES upstream_services(id),
+        request_id varchar(128) NOT NULL,
+        mode varchar(32) NOT NULL CHECK (mode = 'HARNESS'),
+        outcome varchar(32) NOT NULL CHECK (outcome IN ('SUCCEEDED', 'FAILED')),
+        http_status integer,
+        latency_ms integer NOT NULL CHECK (latency_ms >= 0),
+        error_code varchar(64),
+        created_by uuid NOT NULL REFERENCES users(id),
+        created_at timestamptz NOT NULL DEFAULT now()
+      );
+      CREATE INDEX idx_upstream_probes_project_time ON upstream_probes(project_id, created_at DESC);
+      CREATE INDEX idx_upstream_probes_service ON upstream_probes(upstream_service_id);
+    
+query: INSERT INTO "migrations"("timestamp", "name") VALUES ($1, $2) -- PARAMETERS: [1760102000000,"UpstreamProbes1760102000000"]
+Migration UpstreamProbes1760102000000 has been executed successfully.
+query: 
+      CREATE TABLE gateway_requests (
+        id uuid PRIMARY KEY,
+        request_id varchar(128) NOT NULL UNIQUE,
+        project_id uuid NOT NULL REFERENCES projects(id),
+        project_token_id uuid NOT NULL REFERENCES project_tokens(id),
+        idempotency_key varchar(128) NOT NULL,
+        request_digest varchar(64) NOT NULL CHECK (request_digest ~ '^[0-9a-f]{64}$'),
+        model varchar(128) NOT NULL,
+        max_output_tokens integer NOT NULL CHECK (max_output_tokens BETWEEN 1 AND 4096),
+        client_request_id varchar(128),
+        policy_version_id uuid NOT NULL REFERENCES policy_versions(id),
+        policy_version integer NOT NULL CHECK (policy_version > 0),
+        state varchar(32) NOT NULL CHECK (state IN ('RECEIVED','VALIDATION_REJECTED','READY_TO_SEND','SENDING','EXECUTION_CONFIRMED','EXECUTION_UNKNOWN','CONFIRMED_NOT_EXECUTED','MANUAL_REVIEW','CLOSED')),
+        upstream_response_id varchar(128),
+        output_text text,
+        usage jsonb,
+        error_code varchar(64),
+        created_at timestamptz NOT NULL DEFAULT now(),
+        updated_at timestamptz NOT NULL DEFAULT now()
+      );
+      CREATE INDEX idx_gateway_requests_project_time ON gateway_requests(project_id, created_at DESC);
+      CREATE INDEX idx_gateway_requests_project_state ON gateway_requests(project_id, state);
+
+      CREATE TABLE idempotency_records (
+        id uuid PRIMARY KEY,
+        project_id uuid NOT NULL REFERENCES projects(id),
+        key varchar(128) NOT NULL,
+        request_digest varchar(64) NOT NULL CHECK (request_digest ~ '^[0-9a-f]{64}$'),
+        gateway_request_id uuid NOT NULL UNIQUE REFERENCES gateway_requests(id),
+        created_at timestamptz NOT NULL DEFAULT now(),
+        CONSTRAINT uq_idempotency_project_key UNIQUE(project_id, key)
+      );
+
+      CREATE TABLE call_transitions (
+        id uuid PRIMARY KEY,
+        gateway_request_id uuid NOT NULL REFERENCES gateway_requests(id),
+        project_id uuid NOT NULL REFERENCES projects(id),
+        from_state varchar(32),
+        to_state varchar(32) NOT NULL,
+        operation_id varchar(160) NOT NULL UNIQUE,
+        metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+        created_at timestamptz NOT NULL DEFAULT now()
+      );
+      CREATE INDEX idx_call_transitions_request_time ON call_transitions(gateway_request_id, created_at ASC);
+      CREATE INDEX idx_call_transitions_project_time ON call_transitions(project_id, created_at DESC);
+    
+query: INSERT INTO "migrations"("timestamp", "name") VALUES ($1, $2) -- PARAMETERS: [1760200000000,"GatewayFoundation1760200000000"]
+Migration GatewayFoundation1760200000000 has been executed successfully.
+query: 
+      CREATE TABLE channel_states (
+        id uuid PRIMARY KEY, project_id uuid NOT NULL UNIQUE REFERENCES projects(id),
+        status varchar(32) NOT NULL CHECK (status IN ('ACTIVE','AUTO_PAUSED','PROBING','RECOVERING','MANUAL_HOLD','DISABLED')),
+        consecutive_failures integer NOT NULL DEFAULT 0 CHECK (consecutive_failures >= 0),
+        probe_attempts integer NOT NULL DEFAULT 0 CHECK (probe_attempts >= 0),
+        last_reason varchar(64), updated_at timestamptz NOT NULL DEFAULT now()
+      );
+      CREATE TABLE automation_tasks (
+        id uuid PRIMARY KEY, project_id uuid NOT NULL REFERENCES projects(id),
+        gateway_request_id uuid REFERENCES gateway_requests(id),
+        type varchar(32) NOT NULL CHECK (type IN ('RECONCILE_CALL','PROBE_UPSTREAM','EVALUATE_RECOVERY')),
+        status varchar(32) NOT NULL CHECK (status IN ('PENDING','RUNNING','RETRY_WAIT','SUCCEEDED','FAILED','MANUAL_REQUIRED','CANCELLED')),
+        rule_id varchar(32) NOT NULL, operation_key varchar(160) NOT NULL UNIQUE,
+        payload jsonb NOT NULL DEFAULT '{}'::jsonb, attempt_count integer NOT NULL DEFAULT 0,
+        max_attempts integer NOT NULL DEFAULT 3 CHECK (max_attempts BETWEEN 1 AND 10),
+        available_at timestamptz NOT NULL, lease_owner varchar(128), lease_expires_at timestamptz,
+        current_attempt_id uuid, last_error_code varchar(64),
+        created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now()
+      );
+      CREATE INDEX idx_automation_tasks_claim ON automation_tasks(status, available_at, lease_expires_at);
+      CREATE TABLE automation_attempts (
+        id uuid PRIMARY KEY, task_id uuid NOT NULL REFERENCES automation_tasks(id), attempt_number integer NOT NULL,
+        worker_id varchar(128) NOT NULL, outcome varchar(32) NOT NULL CHECK (outcome IN ('RUNNING','SUCCEEDED','RETRY','MANUAL_REQUIRED','STALE')),
+        error_code varchar(64), started_at timestamptz NOT NULL DEFAULT now(), finished_at timestamptz,
+        UNIQUE(task_id, attempt_number)
+      );
+      CREATE TABLE automation_actions (
+        id uuid PRIMARY KEY, operation_key varchar(160) NOT NULL UNIQUE,
+        task_id uuid NOT NULL REFERENCES automation_tasks(id), action_type varchar(64) NOT NULL,
+        created_at timestamptz NOT NULL DEFAULT now()
+      );
+    
+query: INSERT INTO "migrations"("timestamp", "name") VALUES ($1, $2) -- PARAMETERS: [1760300000000,"AutomationFoundation1760300000000"]
+Migration AutomationFoundation1760300000000 has been executed successfully.
+query: ALTER TABLE automation_tasks ADD COLUMN expires_at timestamptz; UPDATE automation_tasks SET expires_at = created_at + interval '10 minutes'; ALTER TABLE automation_tasks ALTER COLUMN expires_at SET NOT NULL; CREATE INDEX idx_automation_tasks_deadline ON automation_tasks(status, expires_at);
+query: INSERT INTO "migrations"("timestamp", "name") VALUES ($1, $2) -- PARAMETERS: [1760301000000,"AutomationDeadline1760301000000"]
+Migration AutomationDeadline1760301000000 has been executed successfully.
+query: CREATE TABLE node_heartbeats (
+      instance_id varchar(128) PRIMARY KEY,
+      role varchar(16) NOT NULL CHECK (role IN ('api','worker')),
+      started_at timestamptz NOT NULL,
+      last_seen_at timestamptz NOT NULL
+    ); CREATE INDEX idx_node_heartbeats_last_seen ON node_heartbeats(last_seen_at DESC);
+query: INSERT INTO "migrations"("timestamp", "name") VALUES ($1, $2) -- PARAMETERS: [1760400000000,"ObservabilityFoundation1760400000000"]
+Migration ObservabilityFoundation1760400000000 has been executed successfully.
+query: 
+      CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
+      ALTER TABLE audit_events
+        ADD COLUMN chain_sequence bigint,
+        ADD COLUMN previous_hash bytea,
+        ADD COLUMN event_hash bytea;
+
+      CREATE TABLE audit_chain_heads (
+        scope_key varchar(64) PRIMARY KEY,
+        last_sequence bigint NOT NULL CHECK (last_sequence >= 0),
+        last_hash bytea,
+        updated_at timestamptz NOT NULL DEFAULT now()
+      );
+
+      CREATE OR REPLACE FUNCTION audit_event_digest(
+        p_previous bytea,
+        p_sequence bigint,
+        p_id uuid,
+        p_project_id uuid,
+        p_actor_user_id uuid,
+        p_request_id varchar,
+        p_action varchar,
+        p_outcome varchar,
+        p_resource_type varchar,
+        p_resource_id varchar,
+        p_metadata jsonb,
+        p_created_at timestamptz
+      ) RETURNS bytea
+      LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$
+        SELECT digest(
+          COALESCE(p_previous, ''::bytea) || convert_to(jsonb_build_array(
+            p_sequence,
+            p_id::text,
+            p_project_id::text,
+            p_actor_user_id::text,
+            p_request_id,
+            p_action,
+            p_outcome,
+            p_resource_type,
+            p_resource_id,
+            p_metadata,
+            to_char(p_created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US')
+          )::text, 'UTF8'),
+          'sha256'
+        );
+      $$;
+
+      DO $$
+      DECLARE
+        scope_record record;
+        event_record audit_events%ROWTYPE;
+        sequence_value bigint;
+        previous_value bytea;
+        digest_value bytea;
+        scope_value varchar(64);
+      BEGIN
+        FOR scope_record IN SELECT DISTINCT project_id FROM audit_events LOOP
+          sequence_value := 0;
+          previous_value := NULL;
+          scope_value := COALESCE(scope_record.project_id::text, '__global__');
+          FOR event_record IN
+            SELECT * FROM audit_events
+            WHERE project_id IS NOT DISTINCT FROM scope_record.project_id
+            ORDER BY created_at, id
+          LOOP
+            sequence_value := sequence_value + 1;
+            digest_value := audit_event_digest(
+              previous_value, sequence_value, event_record.id, event_record.project_id,
+              event_record.actor_user_id, event_record.request_id, event_record.action,
+              event_record.outcome, event_record.resource_type, event_record.resource_id,
+              event_record.metadata, event_record.created_at
+            );
+            UPDATE audit_events SET chain_sequence = sequence_value,
+              previous_hash = previous_value, event_hash = digest_value
+            WHERE id = event_record.id;
+            previous_value := digest_value;
+          END LOOP;
+          INSERT INTO audit_chain_heads(scope_key, last_sequence, last_hash)
+          VALUES (scope_value, sequence_value, previous_value);
+        END LOOP;
+      END $$;
+
+      ALTER TABLE audit_events
+        ALTER COLUMN chain_sequence SET NOT NULL,
+        ALTER COLUMN event_hash SET NOT NULL;
+      CREATE UNIQUE INDEX uq_audit_scope_sequence
+        ON audit_events((COALESCE(project_id, '00000000-0000-0000-0000-000000000000'::uuid)), chain_sequence);
+
+      CREATE OR REPLACE FUNCTION assign_audit_event_chain() RETURNS trigger
+      LANGUAGE plpgsql AS $$
+      DECLARE
+        scope_value varchar(64);
+        head_sequence bigint;
+        head_hash bytea;
+      BEGIN
+        scope_value := COALESCE(NEW.project_id::text, '__global__');
+        PERFORM pg_advisory_xact_lock(hashtext('audit-chain:' || scope_value));
+        INSERT INTO audit_chain_heads(scope_key, last_sequence, last_hash)
+          VALUES (scope_value, 0, NULL) ON CONFLICT (scope_key) DO NOTHING;
+        SELECT last_sequence, last_hash INTO head_sequence, head_hash
+          FROM audit_chain_heads WHERE scope_key = scope_value FOR UPDATE;
+        NEW.chain_sequence := head_sequence + 1;
+        NEW.previous_hash := head_hash;
+        NEW.event_hash := audit_event_digest(
+          NEW.previous_hash, NEW.chain_sequence, NEW.id, NEW.project_id,
+          NEW.actor_user_id, NEW.request_id, NEW.action, NEW.outcome,
+          NEW.resource_type, NEW.resource_id, NEW.metadata, NEW.created_at
+        );
+        UPDATE audit_chain_heads SET last_sequence = NEW.chain_sequence,
+          last_hash = NEW.event_hash, updated_at = now() WHERE scope_key = scope_value;
+        RETURN NEW;
+      END $$;
+
+      CREATE OR REPLACE FUNCTION reject_audit_event_mutation() RETURNS trigger
+      LANGUAGE plpgsql AS $$
+      BEGIN
+        RAISE EXCEPTION 'audit_events are append-only' USING ERRCODE = '55000';
+      END $$;
+
+      CREATE TRIGGER trg_audit_event_chain BEFORE INSERT ON audit_events
+        FOR EACH ROW EXECUTE FUNCTION assign_audit_event_chain();
+      CREATE TRIGGER trg_audit_event_append_only BEFORE UPDATE OR DELETE ON audit_events
+        FOR EACH ROW EXECUTE FUNCTION reject_audit_event_mutation();
+
+      CREATE OR REPLACE FUNCTION verify_audit_chain(p_project_id uuid) RETURNS boolean
+      LANGUAGE plpgsql STABLE AS $$
+      DECLARE
+        event_record audit_events%ROWTYPE;
+        expected_sequence bigint := 0;
+        expected_previous bytea := NULL;
+        expected_digest bytea;
+        scope_value varchar(64) := COALESCE(p_project_id::text, '__global__');
+        head_record audit_chain_heads%ROWTYPE;
+      BEGIN
+        FOR event_record IN
+          SELECT * FROM audit_events
+          WHERE project_id IS NOT DISTINCT FROM p_project_id
+          ORDER BY chain_sequence
+        LOOP
+          expected_sequence := expected_sequence + 1;
+          expected_digest := audit_event_digest(
+            expected_previous, expected_sequence, event_record.id, event_record.project_id,
+            event_record.actor_user_id, event_record.request_id, event_record.action,
+            event_record.outcome, event_record.resource_type, event_record.resource_id,
+            event_record.metadata, event_record.created_at
+          );
+          IF event_record.chain_sequence <> expected_sequence
+            OR event_record.previous_hash IS DISTINCT FROM expected_previous
+            OR event_record.event_hash IS DISTINCT FROM expected_digest THEN
+            RETURN false;
+          END IF;
+          expected_previous := event_record.event_hash;
+        END LOOP;
+        SELECT * INTO head_record FROM audit_chain_heads WHERE scope_key = scope_value;
+        IF expected_sequence = 0 THEN RETURN head_record.scope_key IS NULL; END IF;
+        RETURN head_record.last_sequence = expected_sequence
+          AND head_record.last_hash IS NOT DISTINCT FROM expected_previous;
+      END $$;
+    
+query: INSERT INTO "migrations"("timestamp", "name") VALUES ($1, $2) -- PARAMETERS: [1760500000000,"AuditIntegrity1760500000000"]
+Migration AuditIntegrity1760500000000 has been executed successfully.
+query: 
+      CREATE TABLE authentication_throttles (
+        subject_digest bytea PRIMARY KEY,
+        failure_count integer NOT NULL CHECK (failure_count > 0),
+        window_started_at timestamptz NOT NULL,
+        blocked_until timestamptz,
+        updated_at timestamptz NOT NULL DEFAULT now()
+      )
+    
+query: CREATE INDEX authentication_throttles_blocked_until_idx ON authentication_throttles(blocked_until)
+query: INSERT INTO "migrations"("timestamp", "name") VALUES ($1, $2) -- PARAMETERS: [1760600000000,"AuthenticationProtection1760600000000"]
+Migration AuthenticationProtection1760600000000 has been executed successfully.
+query: 
+      CREATE TABLE manual_dispositions (
+        id uuid PRIMARY KEY,
+        task_id uuid NOT NULL UNIQUE REFERENCES automation_tasks(id),
+        project_id uuid NOT NULL REFERENCES projects(id),
+        actor_user_id uuid NOT NULL REFERENCES users(id),
+        request_id varchar(128) NOT NULL,
+        decision varchar(32) NOT NULL CHECK (decision IN ('CONFIRM_EXECUTED','CONFIRM_NOT_EXECUTED','CANCEL')),
+        reason varchar(500) NOT NULL CHECK (char_length(reason) BETWEEN 20 AND 500),
+        evidence_reference varchar(160),
+        previous_task_status varchar(32) NOT NULL,
+        resulting_task_status varchar(32) NOT NULL,
+        previous_call_state varchar(32),
+        resulting_call_state varchar(32),
+        created_at timestamptz NOT NULL DEFAULT now()
+      );
+      CREATE INDEX manual_dispositions_project_created_idx ON manual_dispositions(project_id, created_at DESC);
+      CREATE OR REPLACE FUNCTION reject_manual_disposition_mutation() RETURNS trigger
+      LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'manual_dispositions are append-only'; END $$;
+      CREATE TRIGGER manual_dispositions_append_only
+      BEFORE UPDATE OR DELETE ON manual_dispositions
+      FOR EACH ROW EXECUTE FUNCTION reject_manual_disposition_mutation();
+    
+query: INSERT INTO "migrations"("timestamp", "name") VALUES ($1, $2) -- PARAMETERS: [1760700000000,"ManualDispositions1760700000000"]
+Migration ManualDispositions1760700000000 has been executed successfully.
+query: 
+      CREATE TABLE online_rule_events (
+        id uuid PRIMARY KEY,
+        operation_key varchar(180) NOT NULL UNIQUE,
+        project_id uuid NOT NULL REFERENCES projects(id),
+        gateway_request_id uuid NOT NULL REFERENCES gateway_requests(id),
+        entry_request_id varchar(128) NOT NULL,
+        policy_version_id uuid NOT NULL REFERENCES policy_versions(id),
+        policy_version integer NOT NULL CHECK (policy_version > 0),
+        kind varchar(32) NOT NULL CHECK (kind IN ('ADMITTED','IDEMPOTENCY_REPLAY')),
+        gateway_inflight integer CHECK (gateway_inflight IS NULL OR gateway_inflight > 0),
+        window_start timestamptz NOT NULL DEFAULT date_trunc('minute', now()),
+        created_at timestamptz NOT NULL DEFAULT now(),
+        CHECK (date_trunc('minute', window_start) = window_start)
+      );
+      CREATE INDEX online_rule_events_window_idx
+        ON online_rule_events(project_id, policy_version_id, window_start, created_at, id);
+      CREATE INDEX online_rule_events_due_idx
+        ON online_rule_events(window_start, project_id, policy_version_id);
+      CREATE INDEX online_rule_events_request_idx ON online_rule_events(gateway_request_id, kind);
+
+      CREATE TABLE online_rule_windows (
+        id uuid PRIMARY KEY,
+        project_id uuid NOT NULL REFERENCES projects(id),
+        policy_version_id uuid NOT NULL REFERENCES policy_versions(id),
+        window_start timestamptz NOT NULL,
+        rule_version varchar(64) NOT NULL CHECK (rule_version = 'online-observer-v0'),
+        status varchar(32) NOT NULL DEFAULT 'OPEN'
+          CHECK (status IN ('OPEN','COMPLETE','INSUFFICIENT_EVIDENCE','LATE_REVISION')),
+        summary jsonb NOT NULL DEFAULT '{}'::jsonb,
+        quality_codes jsonb NOT NULL DEFAULT '[]'::jsonb,
+        source_hash varchar(64) CHECK (source_hash IS NULL OR source_hash ~ '^[0-9a-f]{64}$'),
+        assessed_at timestamptz,
+        created_at timestamptz NOT NULL DEFAULT now(),
+        CONSTRAINT online_rule_windows_unique UNIQUE(project_id, policy_version_id, window_start, rule_version),
+        CHECK (date_trunc('minute', window_start) = window_start)
+      );
+      CREATE INDEX online_rule_windows_open_idx ON online_rule_windows(status, window_start);
+    
+query: INSERT INTO "migrations"("timestamp", "name") VALUES ($1, $2) -- PARAMETERS: [1760800000000,"OnlineRuleObservation1760800000000"]
+Migration OnlineRuleObservation1760800000000 has been executed successfully.
+query: 
+      ALTER TABLE online_rule_windows ADD COLUMN last_verified_at timestamptz;
+      CREATE INDEX online_rule_windows_recheck_idx
+        ON online_rule_windows(last_verified_at ASC NULLS FIRST, assessed_at, id)
+        WHERE status IN ('COMPLETE','INSUFFICIENT_EVIDENCE');
+
+      -- Old timestamp-based checks cannot prove that a prior result did not
+      -- commit after assessment. Keep the evidence snapshot, not its claim of freshness.
+      UPDATE online_rule_windows
+      SET status = 'LATE_REVISION',
+        quality_codes = CASE WHEN quality_codes ? 'PRE_HASH_RECHECK_UNVERIFIED' THEN quality_codes
+          ELSE quality_codes || '["PRE_HASH_RECHECK_UNVERIFIED"]'::jsonb END
+      WHERE status IN ('COMPLETE', 'INSUFFICIENT_EVIDENCE')
+        AND assessed_at IS NOT NULL;
+    
+query: INSERT INTO "migrations"("timestamp", "name") VALUES ($1, $2) -- PARAMETERS: [1760900000000,"OnlineRuleHashRecheck1760900000000"]
+Migration OnlineRuleHashRecheck1760900000000 has been executed successfully.
+query: 
+      ALTER TABLE online_rule_events DROP CONSTRAINT online_rule_events_kind_check;
+      ALTER TABLE online_rule_events DROP CONSTRAINT online_rule_events_gateway_request_id_fkey;
+      ALTER TABLE online_rule_events ALTER COLUMN gateway_request_id DROP NOT NULL;
+      ALTER TABLE online_rule_events ADD COLUMN audit_event_id uuid REFERENCES audit_events(id);
+      CREATE UNIQUE INDEX online_rule_events_audit_event_idx
+        ON online_rule_events(audit_event_id) WHERE audit_event_id IS NOT NULL;
+      ALTER TABLE online_rule_events ADD CONSTRAINT online_rule_events_kind_check
+        CHECK (kind IN ('ADMITTED','IDEMPOTENCY_REPLAY','PROJECT_DENIED'));
+      ALTER TABLE online_rule_events ADD CONSTRAINT online_rule_events_source_check CHECK (
+        (kind IN ('ADMITTED','IDEMPOTENCY_REPLAY') AND gateway_request_id IS NOT NULL AND audit_event_id IS NULL)
+        OR (kind = 'PROJECT_DENIED' AND gateway_request_id IS NULL AND audit_event_id IS NOT NULL)
+      );
+      ALTER TABLE online_rule_events ADD CONSTRAINT online_rule_events_gateway_request_id_fkey
+        FOREIGN KEY (gateway_request_id) REFERENCES gateway_requests(id);
+      -- Historical windows cannot prove that all policy-scoped denials were captured.
+      UPDATE online_rule_windows SET status='LATE_REVISION',
+        quality_codes=CASE WHEN quality_codes ? 'PRE_DENIAL_CAPTURE_UNVERIFIED' THEN quality_codes
+          ELSE quality_codes || '["PRE_DENIAL_CAPTURE_UNVERIFIED"]'::jsonb END
+        WHERE status IN ('OPEN','COMPLETE','INSUFFICIENT_EVIDENCE');
+    
+query: INSERT INTO "migrations"("timestamp", "name") VALUES ($1, $2) -- PARAMETERS: [1761000000000,"OnlineRuleProjectDenials1761000000000"]
+Migration OnlineRuleProjectDenials1761000000000 has been executed successfully.
+query: 
+      CREATE TABLE online_rule_actions (
+        id uuid PRIMARY KEY,
+        operation_key varchar(200) NOT NULL UNIQUE,
+        project_id uuid NOT NULL REFERENCES projects(id),
+        policy_version_id uuid REFERENCES policy_versions(id),
+        action_type varchar(32) NOT NULL CHECK (action_type IN ('RULE_AUTO_PAUSE','MANUAL_RESUME')),
+        outcome varchar(16) NOT NULL CHECK (outcome='APPLIED'),
+        first_window_id uuid REFERENCES online_rule_windows(id),
+        second_window_id uuid REFERENCES online_rule_windows(id),
+        first_source_hash varchar(64) CHECK (first_source_hash IS NULL OR first_source_hash ~ '^[0-9a-f]{64}$'),
+        second_source_hash varchar(64) CHECK (second_source_hash IS NULL OR second_source_hash ~ '^[0-9a-f]{64}$'),
+        actor_user_id uuid REFERENCES users(id),
+        request_id varchar(128) NOT NULL,
+        reason varchar(500) NOT NULL,
+        evidence_reference varchar(160),
+        created_at timestamptz NOT NULL DEFAULT now(),
+        CHECK (
+          (action_type='RULE_AUTO_PAUSE' AND policy_version_id IS NOT NULL AND first_window_id IS NOT NULL
+            AND second_window_id IS NOT NULL AND first_source_hash IS NOT NULL AND second_source_hash IS NOT NULL
+            AND actor_user_id IS NULL AND evidence_reference IS NULL)
+          OR
+          (action_type='MANUAL_RESUME' AND policy_version_id IS NULL AND first_window_id IS NULL
+            AND second_window_id IS NULL AND first_source_hash IS NULL AND second_source_hash IS NULL
+            AND actor_user_id IS NOT NULL AND evidence_reference IS NOT NULL)
+        )
+      );
+      CREATE INDEX idx_online_rule_actions_project_time ON online_rule_actions(project_id, created_at DESC);
+    
+query: INSERT INTO "migrations"("timestamp", "name") VALUES ($1, $2) -- PARAMETERS: [1761100000000,"OnlineRuleActions1761100000000"]
+Migration OnlineRuleActions1761100000000 has been executed successfully.
+query: COMMIT
+ Container codex-verify-b5452248-migrate-run-1f541bcc5c6a Creating 
+ Container codex-verify-b5452248-migrate-run-1f541bcc5c6a Created 
+
+exit=0
+2026-10-18T04:29:54.238Z docker ["compose","-p","codex-verify-b5452248","-f","deploy/compose.yaml","-f","deploy/compose.verification.yaml","--profile","multi-instance","--profile","multi-worker","--profile","tools","exec","-T","postgres","psql","-U","gateway","-d","gateway","-At","-v","ON_ERROR_STOP=1","-c","SELECT name FROM migrations ORDER BY id"]
+InitialFoundation1760000000000
+AccessFoundation1760100000000
+TokenStatus1760101000000
+UpstreamProbes1760102000000
+GatewayFoundation1760200000000
+AutomationFoundation1760300000000
+AutomationDeadline1760301000000
+ObservabilityFoundation1760400000000
+AuditIntegrity1760500000000
+AuthenticationProtection1760600000000
+ManualDispositions1760700000000
+OnlineRuleObservation1760800000000
+OnlineRuleHashRecheck1760900000000
+OnlineRuleProjectDenials1761000000000
+OnlineRuleActions1761100000000
+
+exit=0
+2026-10-18T04:29:55.054Z docker ["compose","-p","codex-verify-b5452248","-f","deploy/compose.yaml","-f","deploy/compose.verification.yaml","--profile","multi-instance","--profile","multi-worker","--profile","tools","exec","-T","postgres","psql","-U","gateway","-d","gateway","-At","-v","ON_ERROR_STOP=1","-c","SHOW data_directory"]
+/var/lib/postgresql/18/docker
+
+exit=0
+2026-10-18T04:29:55.919Z docker ["inspect","8c46dbec144f9cca3afd0cb1fa2afdbb19470c46598b7d4694aa771052e6786d"]
+output omitted: contains environment or full configuration; exit=0
+2026-10-18T04:29:56.272Z docker ["compose","-p","codex-verify-b5452248","-f","deploy/compose.yaml","-f","deploy/compose.verification.yaml","--profile","multi-instance","--profile","multi-worker","--profile","tools","exec","-T","postgres","psql","-U","gateway","-d","gateway","-At","-v","ON_ERROR_STOP=1","-c","CREATE TABLE verification_marker (id uuid PRIMARY KEY); INSERT INTO verification_marker VALUES ('80e20b0e-8054-4083-aece-f95e2e2ee6a8')"]
+CREATE TABLE
+INSERT 0 1
+
+exit=0
+2026-10-18T04:29:57.265Z docker ["inspect","8c46dbec144f9cca3afd0cb1fa2afdbb19470c46598b7d4694aa771052e6786d"]
+output omitted: contains environment or full configuration; exit=0
+2026-10-18T04:29:57.561Z docker ["compose","-p","codex-verify-b5452248","-f","deploy/compose.yaml","-f","deploy/compose.verification.yaml","--profile","multi-instance","--profile","multi-worker","--profile","tools","up","-d","--no-build","--pull","never","--no-deps","--force-recreate","--wait","--wait-timeout","60","postgres"]
+ Container codex-verify-b5452248-postgres-1 Recreate 
+ Container codex-verify-b5452248-postgres-1 Recreated 
+ Container codex-verify-b5452248-postgres-1 Starting 
+ Container codex-verify-b5452248-postgres-1 Started 
+ Container codex-verify-b5452248-postgres-1 Waiting 
+ Container codex-verify-b5452248-postgres-1 Healthy 
+
+exit=0
+2026-10-18T04:30:05.915Z docker ["compose","-p","codex-verify-b5452248","-f","deploy/compose.yaml","-f","deploy/compose.verification.yaml","--profile","multi-instance","--profile","multi-worker","--profile","tools","ps","-q","postgres"]
+57b4ec9fe403b5bdea83c2fc8cfdca71a599d4385d22faa5dfe0676dcef8ed11
+
+exit=0
+2026-10-18T04:30:06.848Z docker ["inspect","57b4ec9fe403b5bdea83c2fc8cfdca71a599d4385d22faa5dfe0676dcef8ed11"]
+output omitted: contains environment or full configuration; exit=0
+2026-10-18T04:30:07.164Z docker ["compose","-p","codex-verify-b5452248","-f","deploy/compose.yaml","-f","deploy/compose.verification.yaml","--profile","multi-instance","--profile","multi-worker","--profile","tools","exec","-T","postgres","psql","-U","gateway","-d","gateway","-At","-v","ON_ERROR_STOP=1","-c","SHOW data_directory"]
+/var/lib/postgresql/18/docker
+
+exit=0
+2026-10-18T04:30:08.015Z docker ["compose","-p","codex-verify-b5452248","-f","deploy/compose.yaml","-f","deploy/compose.verification.yaml","--profile","multi-instance","--profile","multi-worker","--profile","tools","exec","-T","postgres","psql","-U","gateway","-d","gateway","-At","-v","ON_ERROR_STOP=1","-c","SELECT id FROM verification_marker"]
+80e20b0e-8054-4083-aece-f95e2e2ee6a8
+
+exit=0
+2026-10-18T04:30:08.916Z docker ["compose","-p","codex-verify-b5452248","-f","deploy/compose.yaml","-f","deploy/compose.verification.yaml","--profile","multi-instance","--profile","multi-worker","--profile","tools","exec","-T","postgres","psql","-U","gateway","-d","gateway","-At","-v","ON_ERROR_STOP=1","-c","SELECT name FROM migrations ORDER BY id"]
+InitialFoundation1760000000000
+AccessFoundation1760100000000
+TokenStatus1760101000000
+UpstreamProbes1760102000000
+GatewayFoundation1760200000000
+AutomationFoundation1760300000000
+AutomationDeadline1760301000000
+ObservabilityFoundation1760400000000
+AuditIntegrity1760500000000
+AuthenticationProtection1760600000000
+ManualDispositions1760700000000
+OnlineRuleObservation1760800000000
+OnlineRuleHashRecheck1760900000000
+OnlineRuleProjectDenials1761000000000
+OnlineRuleActions1761100000000
+
+exit=0
+2026-10-18T04:30:09.844Z docker ["compose","-p","codex-verify-b5452248","-f","deploy/compose.yaml","-f","deploy/compose.verification.yaml","--profile","multi-instance","--profile","multi-worker","--profile","tools","up","-d","--no-build","--pull","never","api","api-secondary","worker","worker-secondary","harness","web"]
+ Network codex-verify-b5452248_ingress Creating 
+ Network codex-verify-b5452248_ingress Created 
+ Network codex-verify-b5452248_edge Creating 
+ Network codex-verify-b5452248_edge Created 
+ Container codex-verify-b5452248-postgres-1 Running 
+ Container codex-verify-b5452248-worker-secondary-1 Creating 
+ Container codex-verify-b5452248-harness-1 Creating 
+ Container codex-verify-b5452248-api-1 Creating 
+ Container codex-verify-b5452248-worker-1 Creating 
+ Container codex-verify-b5452248-api-secondary-1 Creating 
+ Container codex-verify-b5452248-worker-secondary-1 Created 
+ Container codex-verify-b5452248-api-secondary-1 Created 
+ Container codex-verify-b5452248-api-1 Created 
+ Container codex-verify-b5452248-web-1 Creating 
+ Container codex-verify-b5452248-worker-1 Created 
+ Container codex-verify-b5452248-harness-1 Created 
+ Container codex-verify-b5452248-web-1 Created 
+ Container codex-verify-b5452248-harness-1 Starting 
+ Container codex-verify-b5452248-postgres-1 Waiting 
+ Container codex-verify-b5452248-postgres-1 Waiting 
+ Container codex-verify-b5452248-postgres-1 Waiting 
+ Container codex-verify-b5452248-postgres-1 Waiting 
+ Container codex-verify-b5452248-postgres-1 Healthy 
+ Container codex-verify-b5452248-worker-secondary-1 Starting 
+ Container codex-verify-b5452248-postgres-1 Healthy 
+ Container codex-verify-b5452248-api-1 Starting 
+ Container codex-verify-b5452248-postgres-1 Healthy 
+ Container codex-verify-b5452248-worker-1 Starting 
+ Container codex-verify-b5452248-postgres-1 Healthy 
+ Container codex-verify-b5452248-api-secondary-1 Starting 
+ Container codex-verify-b5452248-harness-1 Started 
+ Container codex-verify-b5452248-worker-secondary-1 Started 
+ Container codex-verify-b5452248-worker-1 Started 
+ Container codex-verify-b5452248-api-1 Started 
+ Container codex-verify-b5452248-web-1 Starting 
+ Container codex-verify-b5452248-api-secondary-1 Started 
+ Container codex-verify-b5452248-web-1 Started 
+
+exit=0
+2026-10-18T04:30:19.039Z docker ["compose","-p","codex-verify-b5452248","-f","deploy/compose.yaml","-f","deploy/compose.verification.yaml","--profile","multi-instance","--profile","multi-worker","--profile","tools","exec","-T","api","node","--input-type=module","-e","const r=await fetch('http://harness:4100/health/ready'); console.log(JSON.stringify({status:r.status,body:await r.json()}))"]
+{"status":200,"body":{"status":"ready","capability":"responses"}}
+
+exit=0
+2026-10-18T04:30:32.954Z docker ["compose","-p","codex-verify-b5452248","-f","deploy/compose.yaml","-f","deploy/compose.verification.yaml","--profile","multi-instance","--profile","multi-worker","--profile","tools","exec","-T","postgres","psql","-U","gateway","-d","gateway","-At","-v","ON_ERROR_STOP=1","-c","SELECT count(*) FROM node_heartbeats WHERE last_seen_at > now() - interval '15 seconds'"]
+4
+
+exit=0
+2026-10-18T04:30:33.872Z docker ["compose","-p","codex-verify-b5452248","-f","deploy/compose.yaml","-f","deploy/compose.verification.yaml","--profile","multi-instance","--profile","multi-worker","--profile","tools","ps","-q","worker"]
+f79e2e531fa029f85fb75f985db9f4e695555e568e621a682beb0769b85ad923
+
+exit=0
+2026-10-18T04:30:34.574Z docker ["inspect","f79e2e531fa029f85fb75f985db9f4e695555e568e621a682beb0769b85ad923"]
+output omitted: contains environment or full configuration; exit=0
+2026-10-18T04:30:34.880Z docker ["compose","-p","codex-verify-b5452248","-f","deploy/compose.yaml","-f","deploy/compose.verification.yaml","--profile","multi-instance","--profile","multi-worker","--profile","tools","ps","-q","worker-secondary"]
+ee5d208b60ece71751289cafe526593f9739ac522db80c5701706ceb3e34a8d2
+
+exit=0
+2026-10-18T04:30:35.577Z docker ["inspect","ee5d208b60ece71751289cafe526593f9739ac522db80c5701706ceb3e34a8d2"]
+output omitted: contains environment or full configuration; exit=0
+2026-10-18T04:30:35.861Z docker ["compose","-p","codex-verify-b5452248","-f","deploy/compose.yaml","-f","deploy/compose.verification.yaml","--profile","multi-instance","--profile","multi-worker","--profile","tools","logs","--no-color","worker","worker-secondary"]
+worker-1            | 
+worker-secondary-1  | 
+worker-secondary-1  | > @secure-gateway/api@0.1.0 start:worker
+worker-secondary-1  | > node dist/worker.js
+worker-secondary-1  | 
+worker-1            | > @secure-gateway/api@0.1.0 start:worker
+worker-1            | > node dist/worker.js
+worker-1            | 
+
+exit=0
+2026-10-18T04:30:36.649Z docker ["ps","-aq","--filter","label=com.docker.compose.project=codex-verify-b5452248"]
+b941bac930be
+dcfcc9d4e627
+1325dd5474cb
+f79e2e531fa0
+8eeadb16436a
+ee5d208b60ec
+57b4ec9fe403
+
+exit=0
+2026-10-18T04:30:36.994Z docker ["inspect","b941bac930be"]
+output omitted: contains environment or full configuration; exit=0
+2026-10-18T04:30:37.306Z docker ["inspect","dcfcc9d4e627"]
+output omitted: contains environment or full configuration; exit=0
+2026-10-18T04:30:37.603Z docker ["inspect","1325dd5474cb"]
+output omitted: contains environment or full configuration; exit=0
+2026-10-18T04:30:37.883Z docker ["inspect","f79e2e531fa0"]
+output omitted: contains environment or full configuration; exit=0
+2026-10-18T04:30:38.178Z docker ["inspect","8eeadb16436a"]
+output omitted: contains environment or full configuration; exit=0
+2026-10-18T04:30:38.474Z docker ["inspect","ee5d208b60ec"]
+output omitted: contains environment or full configuration; exit=0
+2026-10-18T04:30:38.770Z docker ["inspect","57b4ec9fe403"]
+output omitted: contains environment or full configuration; exit=0
+2026-10-18T04:30:39.066Z docker ["compose","-p","codex-verify-b5452248","-f","deploy/compose.yaml","-f","deploy/compose.verification.yaml","--profile","multi-instance","--profile","multi-worker","--profile","tools","stop"]
+ Container codex-verify-b5452248-harness-1 Stopping 
+ Container codex-verify-b5452248-worker-1 Stopping 
+ Container codex-verify-b5452248-worker-secondary-1 Stopping 
+ Container codex-verify-b5452248-web-1 Stopping 
+ Container codex-verify-b5452248-api-secondary-1 Stopping 
+ Container codex-verify-b5452248-web-1 Stopped 
+ Container codex-verify-b5452248-api-1 Stopping 
+ Container codex-verify-b5452248-api-secondary-1 Stopped 
+ Container codex-verify-b5452248-worker-1 Stopped 
+ Container codex-verify-b5452248-worker-secondary-1 Stopped 
+ Container codex-verify-b5452248-api-1 Stopped 
+ Container codex-verify-b5452248-postgres-1 Stopping 
+ Container codex-verify-b5452248-postgres-1 Stopped 
+ Container codex-verify-b5452248-harness-1 Stopped 
+
+exit=0
+2026-10-18T04:30:50.153Z docker ["ps","-aq","--filter","label=com.docker.compose.project=codex-verify-b5452248"]
+b941bac930be
+dcfcc9d4e627
+1325dd5474cb
+f79e2e531fa0
+8eeadb16436a
+ee5d208b60ec
+57b4ec9fe403
+
+exit=0
+2026-10-18T04:30:50.580Z docker ["inspect","b941bac930be"]
+output omitted: contains environment or full configuration; exit=0
+2026-10-18T04:30:50.913Z docker ["inspect","dcfcc9d4e627"]
+output omitted: contains environment or full configuration; exit=0
+2026-10-18T04:30:51.239Z docker ["inspect","1325dd5474cb"]
+output omitted: contains environment or full configuration; exit=0
+2026-10-18T04:30:51.517Z docker ["inspect","f79e2e531fa0"]
+output omitted: contains environment or full configuration; exit=0
+2026-10-18T04:30:51.800Z docker ["inspect","8eeadb16436a"]
+output omitted: contains environment or full configuration; exit=0
+2026-10-18T04:30:52.091Z docker ["inspect","ee5d208b60ec"]
+output omitted: contains environment or full configuration; exit=0
+2026-10-18T04:30:52.380Z docker ["inspect","57b4ec9fe403"]
+output omitted: contains environment or full configuration; exit=0
+2026-10-18T04:30:52.680Z docker ["volume","inspect","codex-verify-b5452248_gateway-postgres","--format","{{.Name}}"]
+codex-verify-b5452248_gateway-postgres
+
+exit=0
+2026-10-18T04:30:52.996Z docker ["ps","-aq","--filter","label=com.docker.compose.project=api-security-control"]
+a8e5c48c92c9
+d70a22cf4f8e
+c647118d3949
+f540a273e9ac
+3ae334ebf1bd
+fecd4ca96539
+820863a2ca29
+
+exit=0
+2026-10-18T04:30:53.339Z docker ["inspect","a8e5c48c92c9"]
+output omitted: contains environment or full configuration; exit=0
+2026-10-18T04:30:53.624Z docker ["inspect","d70a22cf4f8e"]
+output omitted: contains environment or full configuration; exit=0
+2026-10-18T04:30:53.907Z docker ["inspect","c647118d3949"]
+output omitted: contains environment or full configuration; exit=0
+2026-10-18T04:30:54.192Z docker ["inspect","f540a273e9ac"]
+output omitted: contains environment or full configuration; exit=0
+2026-10-18T04:30:54.470Z docker ["inspect","3ae334ebf1bd"]
+output omitted: contains environment or full configuration; exit=0
+2026-10-18T04:30:54.767Z docker ["inspect","fecd4ca96539"]
+output omitted: contains environment or full configuration; exit=0
+2026-10-18T04:30:55.031Z docker ["inspect","820863a2ca29"]
+output omitted: contains environment or full configuration; exit=0

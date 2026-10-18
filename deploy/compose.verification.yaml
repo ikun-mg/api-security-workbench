@@ -2,31 +2,33 @@
 services:
   postgres:
     image: postgres:18.1-alpine
+    volumes: !override
+      - gateway-postgres:/var/lib/postgresql
 
   api:
-    image: api-security-control-verify-api:local
+    image: ${VERIFICATION_IMAGE_PREFIX:-api-security-control-verify}-api:local
     environment:
       CORS_ORIGINS: http://127.0.0.1:18080
 
   worker:
-    image: api-security-control-verify-api:local
+    image: ${VERIFICATION_IMAGE_PREFIX:-api-security-control-verify}-api:local
 
   worker-secondary:
-    image: api-security-control-verify-api:local
+    image: ${VERIFICATION_IMAGE_PREFIX:-api-security-control-verify}-api:local
 
   api-secondary:
-    image: api-security-control-verify-api:local
+    image: ${VERIFICATION_IMAGE_PREFIX:-api-security-control-verify}-api:local
     environment:
       CORS_ORIGINS: http://127.0.0.1:18080
 
   migrate:
-    image: api-security-control-verify-api:local
+    image: ${VERIFICATION_IMAGE_PREFIX:-api-security-control-verify}-api:local
 
   harness:
-    image: api-security-control-verify-harness:local
+    image: ${VERIFICATION_IMAGE_PREFIX:-api-security-control-verify}-harness:local
 
   web:
-    image: api-security-control-verify-web:local
+    image: ${VERIFICATION_IMAGE_PREFIX:-api-security-control-verify}-web:local
     ports: !override
       - "127.0.0.1:13000:3000"
       - "127.0.0.1:13001:3001"
