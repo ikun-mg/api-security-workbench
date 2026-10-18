@@ -8,7 +8,7 @@ services:
       POSTGRES_USER: gateway
       POSTGRES_PASSWORD: gateway-local-only
     volumes:
-      - gateway-postgres:/var/lib/postgresql/data
+      - gateway-postgres:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U gateway -d gateway"]
       interval: 5s
@@ -129,10 +129,14 @@ services:
 
 volumes:
   gateway-postgres:
+    # New volume generation: do not repoint an existing PG18 anonymous volume without WF-08 recovery.
+    name: ${COMPOSE_PROJECT_NAME:-api-security-control}_gateway-postgres-v18
 
 networks:
   authority:
     internal: true
   edge:
+    # Keep the legacy non-internal network available for the authorized rollback.
+    name: ${COMPOSE_PROJECT_NAME:-api-security-control}_edge_v2
     internal: true
   ingress: {}

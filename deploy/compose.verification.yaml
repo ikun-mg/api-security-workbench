@@ -33,3 +33,7 @@ services:
       - "127.0.0.1:13000:3000"
       - "127.0.0.1:13001:3001"
       - "127.0.0.1:18080:8080"
+
+volumes:
+  gateway-postgres:
+    name: ${COMPOSE_PROJECT_NAME}_gateway-postgres

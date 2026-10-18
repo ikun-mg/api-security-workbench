@@ -86,9 +86,10 @@ try {
   assert.equal(docker(['volume', 'ls', '-q', '--filter', `name=^${project}_gateway-postgres$`]), '', 'volume already exists');
   assert.equal(docker(['network', 'ls', '-q', '--filter', `label=com.docker.compose.project=${project}`]), '', 'network already exists');
   for (const port of [13000, 13001, 18080]) await freePort(port);
-  const oldConfig = JSON.parse(docker([...base, 'config', '--format', 'json'], { recordOutput: false }));
-  assert.throws(() => assertStorageConfig(oldConfig, project), /PG18 parent mount/);
-  report.old_config_rejected = true;
+  const baseConfig = JSON.parse(docker([...base, 'config', '--format', 'json'], { recordOutput: false }));
+  assert.equal(baseConfig.services.postgres.volumes[0].target, '/var/lib/postgresql');
+  assert.equal(baseConfig.volumes['gateway-postgres'].name, `${project}_gateway-postgres-v18`);
+  report.base_pg18_mount_valid = true;
   const config = JSON.parse(dc(['config', '--format', 'json'], { recordOutput: false }));
   assertStorageConfig(config, project);
   assert.deepEqual(config.services.web.ports.map(p => [p.host_ip, Number(p.published), p.target]).sort(),

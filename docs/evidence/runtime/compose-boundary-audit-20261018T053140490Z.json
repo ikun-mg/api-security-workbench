@@ -1,0 +1,107 @@
+{
+  "evidence_id": "LOCAL-COMPOSE-BOUNDARY-RUNTIME-AUDIT",
+  "classification": "REAL_LOCAL_RUNTIME_AND_CONFIG",
+  "observed_at_utc": "2026-10-18T05:31:42.9955790Z",
+  "compose_project": "api-security-control",
+  "repository_head": "3408af764d724283c71d1f410dc9e41291de262d",
+  "hashes": {
+    "compose_sha256": "41e385124323fb31c49891eea4ad617809d8c5f6097c42256e4528ebff4eb719",
+    "nginx_sha256": "791791c10ef82a28c25817fb9e9fd4b3d6d1a3956e26d4d47815cf6b8420e680",
+    "audit_script_sha256": "eeca3e03e47abc0ec392346260f29d2596a540f6a32fcb02b8ee993c096a35f0"
+  },
+  "checks": {
+    "compose_loopback_bindings_only": true,
+    "compose_postgres_harness_worker_unpublished": true,
+    "compose_authority_internal": true,
+    "compose_backend_edge_internal": true,
+    "compose_ingress_separate": true,
+    "runtime_service_set_complete": true,
+    "runtime_authority_internal": true,
+    "runtime_backend_edge_internal": true,
+    "runtime_ingress_present": true
+  },
+  "networks": [
+    {
+      "name": "api-security-control_authority",
+      "internal": true,
+      "driver": "bridge"
+    },
+    {
+      "name": "api-security-control_edge_v2",
+      "internal": true,
+      "driver": "bridge"
+    },
+    {
+      "name": "api-security-control_ingress",
+      "internal": false,
+      "driver": "bridge"
+    }
+  ],
+  "runtime_services": [
+    {
+      "service": "api",
+      "networks": [
+        "api-security-control_authority",
+        "api-security-control_edge_v2"
+      ],
+      "host_bindings": []
+    },
+    {
+      "service": "api-secondary",
+      "networks": [
+        "api-security-control_authority",
+        "api-security-control_edge_v2"
+      ],
+      "host_bindings": []
+    },
+    {
+      "service": "harness",
+      "networks": [
+        "api-security-control_edge_v2"
+      ],
+      "host_bindings": []
+    },
+    {
+      "service": "postgres",
+      "networks": [
+        "api-security-control_authority"
+      ],
+      "host_bindings": []
+    },
+    {
+      "service": "web",
+      "networks": [
+        "api-security-control_edge_v2",
+        "api-security-control_ingress"
+      ],
+      "host_bindings": [
+        "127.0.0.1:3000->3000/tcp",
+        "127.0.0.1:3001->3001/tcp",
+        "127.0.0.1:8080->8080/tcp"
+      ]
+    },
+    {
+      "service": "worker",
+      "networks": [
+        "api-security-control_authority",
+        "api-security-control_edge_v2"
+      ],
+      "host_bindings": []
+    },
+    {
+      "service": "worker-secondary",
+      "networks": [
+        "api-security-control_authority",
+        "api-security-control_edge_v2"
+      ],
+      "host_bindings": []
+    }
+  ],
+  "findings": [
+    "Ingress-facing web has a non-internal network path; its egress is not blocked by Docker network isolation."
+  ],
+  "failures": [],
+  "limits": [
+    "Single local Docker host only; no physical nodes, production firewall, TLS boundary, cluster failover, or external-network test."
+  ]
+}

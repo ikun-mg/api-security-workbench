@@ -1,0 +1,127 @@
+{
+  "verified_at": "2026-10-18T05:31:16.555Z",
+  "passed": true,
+  "backup": {
+    "dump_sha256": "5ad8bae06fc11a259e45a220ddf1693ac6ee8d78b2dd801c9f2d8a12b81e00ab",
+    "dump_bytes": 819972,
+    "roles_sha256": "64c974f2f289037ce43fdf3d9e20b3d311a77a3b12426834f4ef9396c92047de",
+    "harness_records": 216,
+    "harness_found": 0
+  },
+  "old_volume_retained": true,
+  "new_volume": "api-security-control_gateway-postgres-v18",
+  "data_directory": "/var/lib/postgresql/18/docker",
+  "migrations": 15,
+  "old_tables_preserved": [
+    "audit_chain_heads",
+    "audit_events",
+    "authentication_throttles",
+    "automation_actions",
+    "automation_attempts",
+    "automation_tasks",
+    "call_transitions",
+    "channel_states",
+    "gateway_requests",
+    "idempotency_records",
+    "manual_dispositions",
+    "memberships",
+    "policy_versions",
+    "project_tokens",
+    "projects",
+    "system_nodes",
+    "upstream_credentials",
+    "upstream_probes",
+    "upstream_services",
+    "user_sessions",
+    "users"
+  ],
+  "audit_valid": true,
+  "heartbeats": 4,
+  "checks": [
+    {
+      "port": 3000,
+      "ready": 200,
+      "online_route": 401,
+      "search_route": 401
+    },
+    {
+      "port": 3001,
+      "ready": 200,
+      "online_route": 401,
+      "search_route": 401
+    }
+  ],
+  "running": [
+    {
+      "service": "api",
+      "id": "77b0ba62281489aaf60d0d927328b74ccd70bbb583477bf4773b057710562d3d",
+      "image": "sha256:cd41265b4fb971bc9e335e4fa2c0c0e8d082ee3d5c522962b001ecdab99b69f6",
+      "restarts": 0,
+      "networks": [
+        "api-security-control_authority",
+        "api-security-control_edge_v2"
+      ]
+    },
+    {
+      "service": "api-secondary",
+      "id": "f79c083f62d0e03b1a134116a1b21cbe1498b6a0006b8dbdb87b0b610596a7b6",
+      "image": "sha256:cd41265b4fb971bc9e335e4fa2c0c0e8d082ee3d5c522962b001ecdab99b69f6",
+      "restarts": 0,
+      "networks": [
+        "api-security-control_authority",
+        "api-security-control_edge_v2"
+      ]
+    },
+    {
+      "service": "worker",
+      "id": "b52d48c1ae68c1ceaf2daac68a441e0af9ba28e28455506dae349ae4cf37a953",
+      "image": "sha256:cd41265b4fb971bc9e335e4fa2c0c0e8d082ee3d5c522962b001ecdab99b69f6",
+      "restarts": 0,
+      "networks": [
+        "api-security-control_authority",
+        "api-security-control_edge_v2"
+      ]
+    },
+    {
+      "service": "worker-secondary",
+      "id": "79df7c099e0c9d2834f24b3f6866b084783fad914cee0bc8682796d0e09b7d52",
+      "image": "sha256:cd41265b4fb971bc9e335e4fa2c0c0e8d082ee3d5c522962b001ecdab99b69f6",
+      "restarts": 0,
+      "networks": [
+        "api-security-control_authority",
+        "api-security-control_edge_v2"
+      ]
+    },
+    {
+      "service": "web",
+      "id": "a9f1e317d4d1f94ba06e72e995ebb106ed0801fee3430ccb01b3d00173ee287f",
+      "image": "sha256:148c8d04f015ddebaae81f83627cfcdcad38df45a5c169a1bb4d91a7b71bfa9c",
+      "restarts": 0,
+      "networks": [
+        "api-security-control_edge_v2",
+        "api-security-control_ingress"
+      ]
+    },
+    {
+      "service": "harness",
+      "id": "d8438de43dacac7176780f991d85a9ef109272356562a41c9351a5805543712e",
+      "image": "sha256:af209490aecd7e59e1a1928d21703eee25c13cebc0e1660421da67bfc600e311",
+      "restarts": 0,
+      "networks": [
+        "api-security-control_edge_v2"
+      ]
+    },
+    {
+      "service": "postgres",
+      "id": "88f58e1fc4ceafee9972fe643537a8e21f1b3c9d61b591be38501a0713b684b9",
+      "image": "sha256:aa6eb304ddb6dd26df23d05db4e5cb05af8951cda3e0dc57731b771e0ef4ab29",
+      "restarts": 0,
+      "networks": [
+        "api-security-control_authority"
+      ]
+    }
+  ],
+  "real_upstream": false,
+  "physical_nodes": false,
+  "human_wf09": false
+}
