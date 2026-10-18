@@ -70,6 +70,7 @@ try {
     'scripts/verify-negative-scenarios.ps1',
     'scripts/verify-round08-recovery.ps1',
     'scripts/secret-scan.ps1'
+    'scripts/check-requirement-traceability.mjs'
   )
   $missingFiles = @($requiredFiles | Where-Object { -not (Test-Path -LiteralPath (Join-Path $repo $_) -PathType Leaf) })
   Assert-True ($missingFiles.Count -eq 0) "Required handoff files missing: $($missingFiles -join ', ')"
@@ -100,6 +101,11 @@ try {
     $npmVersionText = $corepackNpmVersionText
     $packageManager = 'corepack npm'
   }
+
+  $requirementJson = & node (Join-Path $PSScriptRoot 'check-requirement-traceability.mjs')
+  Assert-True ($LASTEXITCODE -eq 0) 'Requirement definitions and traceability check failed'
+  $requirementAudit = $requirementJson | ConvertFrom-Json
+  Assert-True ($requirementAudit.requirement_traceability -eq 'passed') 'Requirement check did not report success'
 
   Invoke-Native { docker version --format '{{.Server.Version}}' *> $null } 'Docker Engine is unavailable'
   $dockerVersion = (& docker version --format '{{.Server.Version}}').Trim()
@@ -197,6 +203,10 @@ try {
     allow_dirty = [bool]$AllowDirty
     runtime_checked = $runtimeChecked
     required_files = $requiredFiles.Count
+    requirement_definitions = $requirementAudit.definitions
+    requirement_counts = $requirementAudit.counts
+    requirement_traced = $requirementAudit.traced_definitions
+    requirement_implementation_verified = $false
     markdown_files = $markdownFiles.Count
     local_links = $linkCount
     uml_documents = $umlDocs.Count

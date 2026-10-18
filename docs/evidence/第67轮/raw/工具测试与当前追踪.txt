@@ -1,0 +1,17 @@
+✔ normal ranges and mixed families count distinct definitions, not completion (6.8738ms)
+✔ correct numeric summary passes; stale total and class counts fail (2.7172ms)
+✔ empty, duplicate and malformed definitions fail (1.0174ms)
+✔ range grammar fails closed on reversed, cross-family and unsupported syntax (1.1099ms)
+✔ out-of-definition references fail including range expansion (0.4854ms)
+✔ missing mapping cannot be satisfied by incidental prose or later sections (0.4974ms)
+✔ missing section and empty trace columns fail (0.6337ms)
+✔ CRLF and final section without following heading are supported (0.2954ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 195.3163
+{"requirement_traceability":"passed","definitions":69,"counts":{"F":28,"A":14,"S":13,"N":14},"traced_definitions":69,"module_rows":25,"implementation_verified":false}
