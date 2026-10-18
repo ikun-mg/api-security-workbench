@@ -217,6 +217,22 @@ export class OnlineRuleWindowEntity {
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
 }
 
+@Entity('online_observation_gaps')
+@Unique(['olderWindowId', 'newerWindowId'])
+export class OnlineObservationGapEntity {
+  @PrimaryColumn('uuid') id!: string;
+  @Index() @Column({ name: 'project_id', type: 'uuid' }) projectId!: string;
+  @Column({ name: 'policy_version_id', type: 'uuid' }) policyVersionId!: string;
+  @Column({ name: 'rule_version', type: 'varchar', length: 64 }) ruleVersion!: 'online-observer-v0';
+  @Column({ name: 'older_window_id', type: 'uuid' }) olderWindowId!: string;
+  @Column({ name: 'newer_window_id', type: 'uuid' }) newerWindowId!: string;
+  @Column({ name: 'from_inclusive', type: 'timestamptz' }) fromInclusive!: Date;
+  @Column({ name: 'until_exclusive', type: 'timestamptz' }) untilExclusive!: Date;
+  @Column({ type: 'varchar', length: 16, default: 'RECORDED' }) status!: 'RECORDED' | 'SUPERSEDED';
+  @CreateDateColumn({ name: 'detected_at', type: 'timestamptz' }) detectedAt!: Date;
+  @Column({ name: 'last_verified_at', type: 'timestamptz', nullable: true }) lastVerifiedAt!: Date | null;
+}
+
 @Entity('online_rule_actions')
 export class OnlineRuleActionEntity {
   @PrimaryColumn('uuid') id!: string;
@@ -371,6 +387,7 @@ export const ACCESS_ENTITIES = [
   GatewayRequestEntity,
   OnlineRuleEventEntity,
   OnlineRuleWindowEntity,
+  OnlineObservationGapEntity,
   OnlineRuleActionEntity,
   IdempotencyRecordEntity,
   CallTransitionEntity,

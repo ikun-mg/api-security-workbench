@@ -70,6 +70,31 @@ describe('online window workbench', () => {
     expect(wrapper.get('[aria-label="在线观察缺口"]').text()).toContain('缺 2 分钟');
     expect(wrapper.get('[aria-label="在线观察缺口"]').text()).toContain('无法判断当时有无调用');
     expect(wrapper.get('[aria-label="在线观察缺口"]').text()).not.toContain('规则观察命中');
+    expect(wrapper.get('[aria-label="在线观察缺口"]').text()).toContain('仅本次读取推断');
+  });
+
+  it('labels only an independently recorded, timestamped gap as persisted evidence', async () => {
+    responses[projectA] = Response.json({ mode: 'OBSERVE', source: 'REAL_POSTGRESQL_LOCAL_CANDIDATE',
+      as_of: '2026-10-17T00:04:00Z', coverage_scope: 'BETWEEN_RETURNED_SAME_POLICY_WINDOWS_ONLY',
+      coverage_gaps: [{ policy_version: 1, from_inclusive: '2026-10-17T00:01:00Z',
+        until_exclusive: '2026-10-17T00:03:00Z', missing_minutes: 2,
+        reason: 'NO_WINDOW_RECORD_BETWEEN_OBSERVED_WINDOWS', evidence_state: 'PERSISTED_UNOBSERVED',
+        detected_at: '2026-10-17T00:05:00Z' }], items: [row] });
+    const wrapper = mountPanel();
+    await flushPromises();
+    expect(wrapper.get('[aria-label="在线观察缺口"]').text()).toContain('持久缺口记录于');
+  });
+
+  it('rejects a claimed persisted gap without a valid detection timestamp', async () => {
+    responses[projectA] = Response.json({ mode: 'OBSERVE', source: 'REAL_POSTGRESQL_LOCAL_CANDIDATE',
+      as_of: '2026-10-17T00:04:00Z', coverage_scope: 'BETWEEN_RETURNED_SAME_POLICY_WINDOWS_ONLY',
+      coverage_gaps: [{ policy_version: 1, from_inclusive: '2026-10-17T00:01:00Z',
+        until_exclusive: '2026-10-17T00:03:00Z', missing_minutes: 2,
+        reason: 'NO_WINDOW_RECORD_BETWEEN_OBSERVED_WINDOWS', evidence_state: 'PERSISTED_UNOBSERVED',
+        detected_at: null }], items: [row] });
+    const wrapper = mountPanel();
+    await flushPromises();
+    expect(wrapper.text()).toContain('在线观察缺口格式错误');
   });
 
   it('rejects malformed gap lengths rather than displaying false coverage', async () => {

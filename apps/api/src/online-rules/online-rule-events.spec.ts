@@ -20,6 +20,7 @@ function fixture() {
     if (sql.startsWith('SELECT id,project_id')) return [events.get(String(values[0]))].filter(Boolean);
     if (sql.startsWith('INSERT INTO online_rule_windows')) return [];
     if (sql.startsWith('SELECT id FROM online_rule_windows')) return [{ id: 'window-one' }];
+    if (sql.startsWith('UPDATE online_observation_gaps')) return [[], 0];
     if (sql.startsWith('UPDATE online_rule_windows')) return [[], 0];
     throw new Error('unexpected_sql');
   });
@@ -48,6 +49,7 @@ describe('online rule admission events', () => {
     expect([...f.events.keys()]).toEqual([`admit:${f.request.id}`, `replay:${f.request.id}:entry-b`]);
     expect(f.query.mock.calls.filter(([sql]) => sql.startsWith('INSERT INTO online_rule_windows'))).toHaveLength(2);
     expect(f.query.mock.calls.filter(([sql]) => sql.startsWith('UPDATE online_rule_windows'))).toHaveLength(2);
+    expect(f.query.mock.calls.filter(([sql]) => sql.startsWith('UPDATE online_observation_gaps'))).toHaveLength(2);
     expect(JSON.stringify(f.query.mock.calls)).not.toContain('private text');
     expect(JSON.stringify(f.query.mock.calls)).not.toContain('do-not-persist');
   });
@@ -85,6 +87,7 @@ describe('online project-denied events', () => {
         window_start: new Date('2026-10-17T00:00:00Z') }];
       if (sql.startsWith('INSERT INTO online_rule_windows')) return [];
       if (sql.startsWith('SELECT id FROM online_rule_windows')) return [{ id: 'window-one' }];
+      if (sql.startsWith('UPDATE online_observation_gaps')) return [[], 0];
       if (sql.startsWith('UPDATE online_rule_windows')) return [[], 0];
       throw new Error('unexpected_sql');
     });

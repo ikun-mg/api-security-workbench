@@ -56,6 +56,11 @@ export async function appendAdmissionEvent(
       AND rule_version = 'online-observer-v0' FOR UPDATE`,
   [request.projectId, request.policyVersionId, row.window_start]);
   if (windows.length !== 1) throw new Error('online_window_authority_unavailable');
+  await manager.query(`UPDATE online_observation_gaps SET status='SUPERSEDED',
+    last_verified_at=clock_timestamp() WHERE project_id=$1 AND policy_version_id=$2
+    AND rule_version='online-observer-v0' AND status='RECORDED'
+    AND from_inclusive<=$3 AND until_exclusive>$3`,
+  [request.projectId, request.policyVersionId, row.window_start]);
   await manager.query(`UPDATE online_rule_windows SET status = 'LATE_REVISION',
     quality_codes = CASE WHEN quality_codes ? 'LATE_EVENT' THEN quality_codes
       ELSE quality_codes || '["LATE_EVENT"]'::jsonb END
@@ -104,6 +109,11 @@ export async function appendProjectDeniedEvent(
     WHERE project_id = $1 AND policy_version_id = $2 AND window_start = $3
       AND rule_version = 'online-observer-v0' FOR UPDATE`, [audit.projectId, policy.id, row.window_start]);
   if (windows.length !== 1) throw new Error('online_denial_window_unavailable');
+  await manager.query(`UPDATE online_observation_gaps SET status='SUPERSEDED',
+    last_verified_at=clock_timestamp() WHERE project_id=$1 AND policy_version_id=$2
+    AND rule_version='online-observer-v0' AND status='RECORDED'
+    AND from_inclusive<=$3 AND until_exclusive>$3`,
+  [audit.projectId, policy.id, row.window_start]);
   await manager.query(`UPDATE online_rule_windows SET status='LATE_REVISION',
     quality_codes = CASE WHEN quality_codes ? 'LATE_EVENT' THEN quality_codes
       ELSE quality_codes || '["LATE_EVENT"]'::jsonb END

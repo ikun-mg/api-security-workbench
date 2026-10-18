@@ -29,7 +29,8 @@ type WindowRow = {
   last_verified_at: string | null;
 };
 type CoverageGap = { policy_version: number; from_inclusive: string; until_exclusive: string;
-  missing_minutes: number; reason: 'NO_WINDOW_RECORD_BETWEEN_OBSERVED_WINDOWS' };
+  missing_minutes: number; reason: 'NO_WINDOW_RECORD_BETWEEN_OBSERVED_WINDOWS';
+  evidence_state?: 'READ_DERIVED_UNOBSERVED' | 'PERSISTED_UNOBSERVED'; detected_at?: string | null };
 type WindowResponse = { mode: 'DISABLED' | 'OBSERVE'; source: string; as_of: string | null;
   coverage_scope?: 'BETWEEN_RETURNED_SAME_POLICY_WINDOWS_ONLY'; coverage_gaps?: CoverageGap[];
   channel?: { status: string; last_reason: string | null; updated_at: string | null };
@@ -73,6 +74,8 @@ async function load(): Promise<void> {
       !Number.isSafeInteger(gap.missing_minutes) || gap.missing_minutes < 1 ||
       !Number.isFinite(Date.parse(gap.from_inclusive)) || !Number.isFinite(Date.parse(gap.until_exclusive)) ||
       Date.parse(gap.until_exclusive) - Date.parse(gap.from_inclusive) !== gap.missing_minutes * 60_000 ||
+      !['READ_DERIVED_UNOBSERVED', 'PERSISTED_UNOBSERVED'].includes(gap.evidence_state ?? 'READ_DERIVED_UNOBSERVED') ||
+      (gap.evidence_state === 'PERSISTED_UNOBSERVED' && !Number.isFinite(Date.parse(gap.detected_at ?? ''))) ||
       body.coverage_scope !== 'BETWEEN_RETURNED_SAME_POLICY_WINDOWS_ONLY')) {
       throw new Error('在线观察缺口格式错误');
     }
@@ -130,7 +133,7 @@ function channelStatus(value: string | undefined): string {
       <aside v-if="report.coverage_gaps?.length" class="online-window-gap" aria-label="在线观察缺口">
         <strong>有分钟缺少观察窗口记录</strong>
         <p>仅根据本页相邻、同策略的已有窗口定位；无法判断当时有无调用，也不覆盖本页以外或策略切换的时间。缺口不计规则命中，不触发自动暂停。</p>
-        <ul><li v-for="gap in report.coverage_gaps" :key="`${gap.policy_version}-${gap.from_inclusive}`">策略 v{{ gap.policy_version }} · {{ when(gap.from_inclusive) }} 至 {{ when(gap.until_exclusive) }}（终点不含），缺 {{ gap.missing_minutes }} 分钟</li></ul>
+        <ul><li v-for="gap in report.coverage_gaps" :key="`${gap.policy_version}-${gap.from_inclusive}`">策略 v{{ gap.policy_version }} · {{ when(gap.from_inclusive) }} 至 {{ when(gap.until_exclusive) }}（终点不含），缺 {{ gap.missing_minutes }} 分钟 · {{ gap.evidence_state === 'PERSISTED_UNOBSERVED' ? `持久缺口记录于 ${when(gap.detected_at ?? null)}` : '仅本次读取推断' }}</li></ul>
       </aside>
       <p v-if="!report.items.length" class="empty">该项目尚无观察窗口；这不代表调用正常或规则未命中。</p>
       <div v-else class="online-window-list">

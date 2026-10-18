@@ -163,7 +163,8 @@ try {
   assert.equal(body.items.every(row => row.effective_status === 'OPEN'), true);
   assert.deepEqual(body.coverage_gaps, [{ policy_version: 1,
     from_inclusive: minute(-9).toISOString(), until_exclusive: minute(-7).toISOString(), missing_minutes: 2,
-    reason: 'NO_WINDOW_RECORD_BETWEEN_OBSERVED_WINDOWS' }]);
+    reason: 'NO_WINDOW_RECORD_BETWEEN_OBSERVED_WINDOWS', evidence_state: 'READ_DERIVED_UNOBSERVED',
+    detected_at: null }]);
   assert.deepEqual((await (await read(ownerToken, 1)).json()).coverage_gaps, []);
   assert.equal((await read(memberToken)).status, 404);
   assert.equal((await read(null)).status, 401);

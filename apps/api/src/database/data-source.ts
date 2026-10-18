@@ -15,6 +15,7 @@ import { OnlineRuleObservation1760800000000 } from './migrations/1760800000000-o
 import { OnlineRuleHashRecheck1760900000000 } from './migrations/1760900000000-online-rule-hash-recheck.js';
 import { OnlineRuleProjectDenials1761000000000 } from './migrations/1761000000000-online-rule-project-denials.js';
 import { OnlineRuleActions1761100000000 } from './migrations/1761100000000-online-rule-actions.js';
+import { OnlineObservationGapLedger1761200000000 } from './migrations/1761200000000-online-observation-gap-ledger.js';
 import { ACCESS_ENTITIES } from '../access/access.entities.js';
 
 const databaseUrl =
@@ -45,6 +46,7 @@ const dataSource = new DataSource({
     OnlineRuleHashRecheck1760900000000,
     OnlineRuleProjectDenials1761000000000,
     OnlineRuleActions1761100000000,
+    OnlineObservationGapLedger1761200000000,
   ],
 });
 

@@ -1,0 +1,44 @@
+{
+  "passed": true,
+  "run_id": "07ae8f95-d53e-47aa-8e05-7f7ee8dc7e84",
+  "environment": "DISPOSABLE_POSTGRESQL_TWO_WORKER_PROCESSES_REAL_API_EDGE",
+  "migration_count": 16,
+  "project_id": "09a6c0ec-81e9-4cff-931a-edbc93cf1fb6",
+  "worker_processes": [
+    {
+      "pid": 40164,
+      "recorded": true
+    },
+    {
+      "pid": 54512,
+      "recorded": false
+    }
+  ],
+  "original_interval_minutes": 2,
+  "original_evidence_state": "PERSISTED_UNOBSERVED",
+  "late_window_inserted": true,
+  "old_interval_status": "SUPERSEDED",
+  "after_late_evidence_state": "READ_DERIVED_UNOBSERVED",
+  "final_interval_minutes": 1,
+  "final_evidence_state": "PERSISTED_UNOBSERVED",
+  "member_status": 404,
+  "anonymous_status": 401,
+  "counts": {
+    "windows": 3,
+    "gaps": 2,
+    "actions": 0,
+    "calls": 0
+  },
+  "browser_errors": 0,
+  "fault_worker_exit_code": 1,
+  "after_fault_counts": {
+    "windows": 3,
+    "gaps": 2,
+    "actions": 0,
+    "calls": 0
+  },
+  "upstream_calls": 0,
+  "main_compose_touched": false,
+  "screenshot": "docs/evidence/第73轮/隔离故障复测/持久缺口与迟到事件.png",
+  "disposable_database_removed": true
+}

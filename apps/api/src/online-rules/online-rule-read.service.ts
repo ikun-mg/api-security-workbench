@@ -22,6 +22,8 @@ interface WindowRow {
   assessed_at: Date | null;
   last_verified_at: Date | null;
 }
+interface GapRecord { older_window_id: string; newer_window_id: string;
+  from_inclusive: Date; until_exclusive: Date; detected_at: Date }
 
 /** Authorized, read-only project view. A persisted COMPLETE is never trusted without a fresh source check. */
 @Injectable()
@@ -49,6 +51,24 @@ export class OnlineRuleReadService {
           w.summary, w.quality_codes, w.source_hash, w.assessed_at, w.last_verified_at
         FROM online_rule_windows w JOIN policy_versions p ON p.id = w.policy_version_id
         WHERE w.project_id = $1 ORDER BY w.window_start DESC, w.id DESC LIMIT $2`, [projectId, limit]);
+      const derivedGaps = coverageGapsBetweenReturnedWindows(windows);
+      const gapRecords = derivedGaps.length ? await manager.query<GapRecord[]>(`SELECT older_window_id,newer_window_id,
+          from_inclusive,until_exclusive,detected_at FROM online_observation_gaps
+        WHERE project_id=$1 AND status='RECORDED' AND older_window_id=ANY($2::uuid[])`,
+      [projectId, windows.map((window) => window.id)]) : [];
+      const coverageGaps = derivedGaps.map((gap) => {
+        const newer = windows.find((window) => window.policy_version === gap.policy_version &&
+          window.window_start.getTime() === gap.until_exclusive.getTime());
+        const older = windows.find((window) => window.policy_version_id === newer?.policy_version_id &&
+          window.rule_version === newer?.rule_version &&
+          window.window_start.getTime() === gap.from_inclusive.getTime() - 60_000);
+        const persisted = gapRecords.find((record) => record.older_window_id === older?.id &&
+          record.newer_window_id === newer?.id &&
+          record.from_inclusive.getTime() === gap.from_inclusive.getTime() &&
+          record.until_exclusive.getTime() === gap.until_exclusive.getTime());
+        return { ...gap, evidence_state: persisted ? 'PERSISTED_UNOBSERVED' : 'READ_DERIVED_UNOBSERVED',
+          detected_at: persisted?.detected_at ?? null };
+      });
       const items = [];
       for (const window of windows) {
         let freshness: 'MATCH_AT_READ' | 'SOURCE_CHANGED_AT_READ' | 'NOT_ASSESSED' | 'ORIGINAL_INVALID' = 'ORIGINAL_INVALID';
@@ -80,7 +100,7 @@ export class OnlineRuleReadService {
       }
       return { mode: 'OBSERVE', source: 'REAL_POSTGRESQL_LOCAL_CANDIDATE', as_of,
         coverage_scope: 'BETWEEN_RETURNED_SAME_POLICY_WINDOWS_ONLY',
-        coverage_gaps: coverageGapsBetweenReturnedWindows(windows),
+        coverage_gaps: coverageGaps,
         channel: safeChannel(channelRows[0] ?? null), latest_action: safeLatestAction(latestActions[0] ?? null), items };
     });
   }

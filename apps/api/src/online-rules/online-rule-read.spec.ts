@@ -9,7 +9,7 @@ const source = [{ id: '33333333-3333-4333-8333-333333333333', kind: 'ADMITTED' a
   gateway_request_id: requestId, gateway_inflight: 1, state: 'EXECUTION_CONFIRMED', usage: { total_tokens: 5 } }];
 const checkedAt = new Date('2026-10-17T00:00:00.000Z');
 
-function fixture(status: string, hash: string | null, sourceRows = source, windowStarts = [checkedAt]) {
+function fixture(status: string, hash: string | null, sourceRows = source, windowStarts = [checkedAt], gapRecords: unknown[] = []) {
   const query = vi.fn(async (sql: string, params?: unknown[]) => {
     if (sql.startsWith('SELECT transaction_timestamp()')) return [{ as_of: checkedAt }];
     if (sql.includes('FROM channel_states')) return [{ status: 'AUTO_PAUSED', last_reason: 'ONLINE_FIXED_RULE_CONFIRMED', updated_at: checkedAt }];
@@ -28,6 +28,7 @@ function fixture(status: string, hash: string | null, sourceRows = source, windo
         quality_codes: ['MISSING_USAGE', '<img src=x onerror=alert(1)>'], source_hash: hash,
         assessed_at: checkedAt, last_verified_at: null }));
     }
+    if (sql.includes('FROM online_observation_gaps')) return gapRecords;
     if (sql.includes('FROM online_rule_events e')) {
       expect(params?.slice(0, 2)).toEqual([projectId, 'policy-one']);
       return sourceRows;
@@ -89,8 +90,26 @@ describe('online observer read boundary', () => {
     expect(result.items.every(item => item.effective_status === 'OPEN')).toBe(true);
     expect(result.coverage_gaps).toEqual([{ policy_version: 1,
       from_inclusive: new Date('2026-10-17T00:01:00Z'), until_exclusive: new Date('2026-10-17T00:04:00Z'),
-      missing_minutes: 3, reason: 'NO_WINDOW_RECORD_BETWEEN_OBSERVED_WINDOWS' }]);
+      missing_minutes: 3, reason: 'NO_WINDOW_RECORD_BETWEEN_OBSERVED_WINDOWS',
+      evidence_state: 'READ_DERIVED_UNOBSERVED', detected_at: null }]);
     expect(f.query.mock.calls.some(([sql]) => /^\s*(INSERT|UPDATE|DELETE)\b/i.test(sql))).toBe(false);
+  });
+
+  it('credits persisted evidence only when exact adjacent anchors and interval still match', async () => {
+    vi.stubEnv('ONLINE_RULE_MODE', 'observe');
+    const newer = new Date('2026-10-17T00:04:00Z');
+    const record = { older_window_id: 'window-1', newer_window_id: 'window-0',
+      from_inclusive: new Date('2026-10-17T00:01:00Z'), until_exclusive: newer,
+      detected_at: new Date('2026-10-17T00:05:00Z') };
+    const f = fixture('OPEN', null, source, [newer, checkedAt], [record]);
+    const result = await f.service.list(context, projectId, 10, requestId);
+    expect(result.coverage_gaps[0]).toMatchObject({ evidence_state: 'PERSISTED_UNOBSERVED',
+      detected_at: record.detected_at });
+    const stale = fixture('OPEN', null, source, [newer, checkedAt],
+      [{ ...record, newer_window_id: 'different-window' }]);
+    const staleResult = await stale.service.list(context, projectId, 10, requestId);
+    expect(staleResult.coverage_gaps[0]).toMatchObject({ evidence_state: 'READ_DERIVED_UNOBSERVED',
+      detected_at: null });
   });
 
   it('rechecks the audit-backed denial source used by the Worker', async () => {

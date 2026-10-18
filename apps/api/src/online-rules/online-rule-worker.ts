@@ -10,14 +10,18 @@ import { FIXED_ONLINE_RULE_VERSION } from './online-fixed-rule.js';
 interface PendingWindow { id: string; project_id: string; policy_version_id: string; window_start: Date; source_hash?: string | null; status?: string; summary?: Record<string, unknown> }
 interface PublishedWindow extends PendingWindow { source_hash: string | null }
 interface PendingActionCandidate { project_id: string; policy_version_id: string; previous_window_start: Date }
+interface GapAnchorPair { older_window_id: string; newer_window_id: string; project_id: string;
+  policy_version_id: string; rule_version: string; older_window_start: Date; newer_window_start: Date }
 
 const MAX_PENDING_ACTION_CANDIDATES_PER_TICK = 10;
+const GAP_SCAN_INTERVAL_MS = 30_000;
 
 /** Fixed-rule projection; optional, explicitly scoped Harness pause is disabled by default. */
 @Injectable()
 export class OnlineRuleWorker implements OnModuleInit, OnModuleDestroy {
   private timer?: NodeJS.Timeout;
   private busy = false;
+  private lastGapScanAt = 0;
 
   constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
 
@@ -76,6 +80,53 @@ export class OnlineRuleWorker implements OnModuleInit, OnModuleDestroy {
     // the adjacent pair without waiting for a future OPEN window.
     await this.retryPendingControlledHarnessPauses();
     return processed !== null;
+  }
+
+  /** Persist at most one absent-window interval between real policy-scoped anchors per call. */
+  async recordOneGap(): Promise<boolean> {
+    if (getEnvironment().onlineRuleMode !== 'observe') return false;
+    return this.dataSource.transaction(async (manager) => {
+      // A late event can split an old interval. This repair also handles the insert/event race.
+      await manager.query(`UPDATE online_observation_gaps g SET status='SUPERSEDED',
+        last_verified_at=clock_timestamp()
+        WHERE g.status='RECORDED' AND EXISTS (SELECT 1 FROM online_rule_windows w
+          WHERE w.project_id=g.project_id AND w.policy_version_id=g.policy_version_id
+            AND w.rule_version=g.rule_version AND w.window_start>=g.from_inclusive
+            AND w.window_start<g.until_exclusive)`);
+      const pairs = await manager.query<GapAnchorPair[]>(`WITH ordered AS (
+          SELECT w.id AS older_window_id, w.project_id, w.policy_version_id, w.rule_version,
+            w.window_start AS older_window_start,
+            LEAD(w.id) OVER partition_window AS newer_window_id,
+            LEAD(w.window_start) OVER partition_window AS newer_window_start
+          FROM online_rule_windows w
+          WINDOW partition_window AS (PARTITION BY w.project_id,w.policy_version_id,w.rule_version
+            ORDER BY w.window_start,w.id)
+        ) SELECT o.older_window_id,o.newer_window_id,o.project_id,o.policy_version_id,
+          o.rule_version,o.older_window_start,o.newer_window_start
+          FROM ordered o LEFT JOIN online_observation_gaps g
+            ON g.older_window_id=o.older_window_id AND g.newer_window_id=o.newer_window_id
+          WHERE o.newer_window_start>o.older_window_start+interval '1 minute' AND g.id IS NULL
+          ORDER BY o.older_window_start,o.project_id,o.policy_version_id LIMIT 1`);
+      const pair = pairs[0];
+      if (!pair) return false;
+      const inserted = await manager.query<unknown>(`INSERT INTO online_observation_gaps
+        (id,project_id,policy_version_id,rule_version,older_window_id,newer_window_id,
+          from_inclusive,until_exclusive)
+        SELECT $1,older.project_id,older.policy_version_id,older.rule_version,older.id,newer.id,
+          older.window_start+interval '1 minute',newer.window_start
+        FROM online_rule_windows older JOIN online_rule_windows newer
+          ON newer.id=$3 AND newer.project_id=older.project_id
+          AND newer.policy_version_id=older.policy_version_id AND newer.rule_version=older.rule_version
+        WHERE older.id=$2 AND newer.window_start>older.window_start+interval '1 minute'
+          AND NOT EXISTS (SELECT 1 FROM online_rule_windows middle
+            WHERE middle.project_id=older.project_id AND middle.policy_version_id=older.policy_version_id
+              AND middle.rule_version=older.rule_version AND middle.window_start>older.window_start
+              AND middle.window_start<newer.window_start)
+        ON CONFLICT (older_window_id,newer_window_id) DO NOTHING RETURNING id`,
+      [randomUUID(), pair.older_window_id, pair.newer_window_id]);
+      const rows = Array.isArray(inserted) && Array.isArray(inserted[0]) ? inserted[0] : inserted;
+      return Array.isArray(rows) && rows.length === 1;
+    });
   }
 
   private async retryPendingControlledHarnessPauses(): Promise<void> {
@@ -241,6 +292,10 @@ export class OnlineRuleWorker implements OnModuleInit, OnModuleDestroy {
     this.busy = true;
     try {
       await this.runOne();
+      if (Date.now() - this.lastGapScanAt >= GAP_SCAN_INTERVAL_MS) {
+        this.lastGapScanAt = Date.now();
+        await this.recordOneGap();
+      }
       for (let checked = 0; checked < 10; checked++) {
         if (!await this.recheckOne()) break;
       }

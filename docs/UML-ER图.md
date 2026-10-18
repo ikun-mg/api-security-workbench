@@ -18,12 +18,15 @@ erDiagram
   PROJECTS ||--o{ GATEWAY_REQUESTS : receives
   PROJECTS ||--o{ ONLINE_RULE_EVENTS : observes
   PROJECTS ||--o{ ONLINE_RULE_WINDOWS : groups
+  PROJECTS ||--o{ ONLINE_OBSERVATION_GAPS : records_absent_intervals
   PROJECTS ||--o{ ONLINE_RULE_ACTIONS : controls
   PROJECT_TOKENS ||--o{ GATEWAY_REQUESTS : authenticates
   POLICY_VERSIONS ||--o{ GATEWAY_REQUESTS : snapshots
   POLICY_VERSIONS ||--o{ ONLINE_RULE_EVENTS : snapshots
   POLICY_VERSIONS ||--o{ ONLINE_RULE_WINDOWS : scopes
+  POLICY_VERSIONS ||--o{ ONLINE_OBSERVATION_GAPS : scopes
   POLICY_VERSIONS ||--o{ ONLINE_RULE_ACTIONS : versions_rule_action
+  ONLINE_RULE_WINDOWS ||--o{ ONLINE_OBSERVATION_GAPS : anchors_older_or_newer
   ONLINE_RULE_WINDOWS o|--o{ ONLINE_RULE_ACTIONS : supplies_adjacent_evidence
   GATEWAY_REQUESTS o|--o{ ONLINE_RULE_EVENTS : optional_call_source
   AUDIT_EVENTS o|--o| ONLINE_RULE_EVENTS : optional_denial_source
@@ -93,6 +96,18 @@ erDiagram
     string rule_version
     string status
     string source_hash
+  }
+  ONLINE_OBSERVATION_GAPS {
+    uuid id PK
+    uuid project_id FK
+    uuid policy_version_id FK
+    uuid older_window_id FK "pair unique with newer"
+    uuid newer_window_id FK "pair unique with older"
+    string rule_version
+    datetime from_inclusive
+    datetime until_exclusive
+    string status
+    datetime detected_at
   }
   ONLINE_RULE_ACTIONS {
     uuid id PK

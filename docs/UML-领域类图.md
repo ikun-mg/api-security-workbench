@@ -59,6 +59,15 @@ classDiagram
     +WindowStatus status
     +string sourceHash
   }
+  class OnlineObservationGap {
+    +UUID id
+    +UUID olderWindowId
+    +UUID newerWindowId
+    +datetime fromInclusive
+    +datetime untilExclusive
+    +GapStatus status
+    +datetime detectedAt
+  }
   class OnlineRuleAction {
     +UUID id
     +string operationKey
@@ -109,6 +118,7 @@ classDiagram
   }
   class OnlineRuleWorker {
     +runOne()
+    +recordOneGap()
   }
   class ChannelControlService {
     +resume()
@@ -129,9 +139,11 @@ classDiagram
   Project "1" --> "0..*" PolicyVersion
   Project "1" --> "0..*" GatewayRequest
   Project "1" --> "0..*" OnlineRuleWindow
+  Project "1" --> "0..*" OnlineObservationGap
   Project "1" --> "0..*" OnlineRuleAction
   PolicyVersion "1" --> "0..*" OnlineRuleAction
   OnlineRuleWindow "0..2" --> "0..1" OnlineRuleAction : pair_evidence
+  OnlineRuleWindow "2" --> "0..*" OnlineObservationGap : real_anchors
   User "0..1" --> "0..*" OnlineRuleAction : human_recovery
   Project "1" --> "1" ChannelState
   GatewayRequest "1" --> "0..1" IdempotencyRecord
@@ -148,6 +160,7 @@ classDiagram
   GatewayService ..> OnlineRuleEvent
   GatewayService ..> AuditEvent : atomic_denial
   OnlineRuleWorker ..> OnlineRuleWindow
+  OnlineRuleWorker ..> OnlineObservationGap : detect_and_supersede
   OnlineRuleWorker ..> OnlineRuleAction : automatic_pause
   OnlineRuleWorker ..> ChannelState : atomic_pause
   OnlineRuleWorker ..> GatewayRequest
