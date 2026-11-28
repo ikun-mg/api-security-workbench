@@ -287,7 +287,7 @@ async function createPolicy(): Promise<void> {
 
 <template>
   <section class="panel manage-panel" aria-label="项目管理">
-    <div class="section-title"><div><p class="eyebrow">PROJECT CONTROL</p><h2>项目管理</h2></div><span>所有操作由后端再次授权</span></div>
+    <div class="section-title"><div><h2>项目管理</h2></div><span>所有操作由后端再次授权</span></div>
     <p v-if="error" role="alert" class="error">{{ error }}</p>
     <p v-if="notice" role="status" class="scope-note">{{ notice }}</p>
     <p v-if="loading" role="status" class="loading">正在读取管理记录…</p>

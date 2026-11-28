@@ -113,7 +113,7 @@ function channelStatus(value: string | undefined): string {
 <template>
   <section class="panel online-window-panel" aria-label="在线观察窗口">
     <div class="section-title">
-      <div><p class="eyebrow">LIVE GATEWAY OBSERVATION</p><h2>在线观察窗口</h2></div>
+      <div><h2>在线观察窗口</h2></div>
       <button type="button" class="quiet" :disabled="busy || !canRead || !projectId" @click="load">刷新窗口</button>
     </div>
     <p class="online-window-boundary">窗口来源使用 <code>online-observer-v0</code>；独立固定规则为 <code>fixed-online-v1</code>，仅计算“确认未执行率 + 同键重放率”组合。下方命中只表示观察快照，不是异常真值、概率、告警或通道动作；读取按权威来源核验，时间之后仍可能变化。</p>

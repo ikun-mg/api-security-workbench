@@ -2,14 +2,14 @@ import type { EChartsCoreOption } from 'echarts/core';
 
 export type ChartMetrics = { tp: number; fp: number; tn: number; fn: number; recall: number | null; false_positive_rate: number | null; event_recall: number | null };
 export type ChartScenario = { id: string; name: string; windows: number; metrics: ChartMetrics };
-const ink = '#58615c';
-const gridLine = '#e7e6df';
+const ink = '#5b6474';
+const gridLine = '#eceff4';
 const shortNames: Record<string, string> = { normal: '正常调用', rule_violation: '明确违规', slow_growth: '缓慢增长', retry_outage: '重试 / 故障', legitimate_batch: '合法批量' };
 export const outcomeSeries = [
-  { key: 'tn', name: '正确正常 TN', color: '#9caaa1' },
-  { key: 'tp', name: '正确检出 TP', color: '#167568' },
-  { key: 'fp', name: '误报 FP', color: '#c78027' },
-  { key: 'fn', name: '漏报 FN', color: '#bf5b47' },
+  { key: 'tn', name: '正确正常 TN', color: '#a9b4c6' },
+  { key: 'tp', name: '正确检出 TP', color: '#2f5bea' },
+  { key: 'fp', name: '误报 FP', color: '#e0901f' },
+  { key: 'fn', name: '漏报 FN', color: '#d4493a' },
 ] as const;
 
 export function scenarioOption(rows: ChartScenario[]): EChartsCoreOption {
@@ -35,8 +35,8 @@ export function versionOption(baseline: ChartMetrics, current: ChartMetrics): EC
     xAxis: { type: 'category', data: ['窗口检出率', '正常误报率', '事件检出率'], axisTick: { show: false }, axisLine: { show: false }, axisLabel: { color: ink, fontSize: 11 } },
     yAxis: { type: 'value', min: 0, max: 100, axisLabel: { formatter: '{value}%', color: ink }, splitLine: { lineStyle: { color: gridLine } } },
     series: [
-      { name: 'fixed-v2', type: 'bar', barMaxWidth: 24, itemStyle: { color: '#b4bbb1', borderRadius: [2, 2, 0, 0] }, data: values(baseline) },
-      { name: 'fixed-v3', type: 'bar', barMaxWidth: 24, itemStyle: { color: '#167568', borderRadius: [2, 2, 0, 0] }, data: values(current) },
+      { name: 'fixed-v2', type: 'bar', barMaxWidth: 24, itemStyle: { color: '#c3cad6', borderRadius: [4, 4, 0, 0] }, data: values(baseline) },
+      { name: 'fixed-v3', type: 'bar', barMaxWidth: 24, itemStyle: { color: '#2f5bea', borderRadius: [4, 4, 0, 0] }, data: values(current) },
     ],
   };
 }
@@ -55,7 +55,7 @@ export function flowOption(metrics: ChartMetrics, focus: Outcome | null = null):
     aria: { enabled: true }, tooltip: { trigger: 'item', renderMode: 'richText', confine: true },
     series: [{ id: 'decision-flow', type: 'sankey', left: 64, right: 64, top: 24, bottom: 24, nodeWidth: 7, nodeGap: 48,
       draggable: false, layoutIterations: 0, nodeAlign: 'justify',
-      data: ['实际正常', '实际异常', '判为正常', '判为异常'].filter(name => names.has(name)).map(name => ({ name, itemStyle: { color: '#384a43' } })),
+      data: ['实际正常', '实际异常', '判为正常', '判为异常'].filter(name => names.has(name)).map(name => ({ name, itemStyle: { color: '#334155' } })),
       links, label: { color: ink, fontSize: 12, position: 'left' },
       levels: [{ depth: 0, label: { position: 'left' } }, { depth: 1, label: { position: 'right' } }],
       lineStyle: { curveness: 0.5 }, emphasis: { focus: 'adjacency' },

@@ -238,7 +238,7 @@ onMounted(checkApi);
 <template>
   <main class="shell">
     <header class="topbar">
-      <div class="brand"><span class="brand-mark" aria-hidden="true">S<span>·</span></span><div><p class="eyebrow">SECURE / CONTROL</p><h1>API 安全管控</h1></div></div>
+      <div class="brand"><span class="brand-mark" aria-hidden="true">S<span>·</span></span><div><h1>API 安全管控</h1><p class="eyebrow">调用网关 · 规则管控 · 运行证据</p></div></div>
       <div class="topbar-meta"><span class="environment-label">本地工作台</span><span :class="['health', apiState]">{{ apiState === 'online' ? 'API 已连接' : apiState === 'offline' ? 'API 未连接' : '检查连接中' }}</span></div>
     </header>
 
@@ -317,28 +317,28 @@ onMounted(checkApi);
 
         <section class="metrics" aria-label="项目指标">
           <article><span>调用总数</span><strong>{{ overview.counts.calls }}</strong></article>
-          <article><span>执行未知</span><strong>{{ overview.counts.execution_unknown }}</strong></article>
+          <article :class="{ alert: overview.counts.execution_unknown > 0 }"><span>执行未知</span><strong>{{ overview.counts.execution_unknown }}</strong></article>
           <article><span>自动任务</span><strong>{{ overview.counts.automation_tasks }}</strong></article>
-          <article><span>需人工介入</span><strong>{{ overview.counts.manual_required }}</strong></article>
+          <article :class="{ alert: overview.counts.manual_required > 0 }"><span>需人工介入</span><strong>{{ overview.counts.manual_required }}</strong></article>
           <article><span>拒绝事件</span><strong>{{ overview.counts.denied_events }}</strong></article>
           <article><span>通道状态</span><strong>{{ overview.channel.status }}</strong></article>
         </section>
 
         <section class="grid">
           <article class="panel table-panel">
-            <div class="section-title"><div><p class="eyebrow">CALL TRACE</p><h2>调用记录</h2></div><span>{{ calls.length }} 条</span></div>
-            <div class="table-scroll"><table><thead><tr><th>Request ID</th><th>状态</th><th>模型</th><th>时间</th></tr></thead><tbody><tr v-for="call in calls" :key="call.id" tabindex="0" @click="showCall(call.request_id)" @keydown.enter="showCall(call.request_id)"><td><code>{{ call.request_id }}</code></td><td><span class="badge">{{ call.state }}</span></td><td>{{ call.model }}</td><td>{{ new Date(call.created_at).toLocaleString('zh-CN') }}</td></tr><tr v-if="!calls.length"><td colspan="4" class="empty">暂无调用证据</td></tr></tbody></table></div>
+            <div class="section-title"><div><h2>调用记录</h2></div><span>{{ calls.length }} 条</span></div>
+            <div class="table-scroll"><table><thead><tr><th>Request ID</th><th>状态</th><th>模型</th><th>时间</th></tr></thead><tbody><tr v-for="call in calls" :key="call.id" tabindex="0" @click="showCall(call.request_id)" @keydown.enter="showCall(call.request_id)"><td><code>{{ call.request_id }}</code></td><td><span :class="['badge', call.state.toLowerCase()]">{{ call.state }}</span></td><td>{{ call.model }}</td><td>{{ new Date(call.created_at).toLocaleString('zh-CN') }}</td></tr><tr v-if="!calls.length"><td colspan="4" class="empty">暂无调用证据</td></tr></tbody></table></div>
           </article>
 
           <aside class="panel detail">
-            <p class="eyebrow">EVIDENCE DETAIL</p><h2>调用证据链</h2>
+            <h2>调用证据链</h2>
             <pre v-if="selectedCall">{{ JSON.stringify(selectedCall, null, 2) }}</pre>
             <p v-else class="empty">选择一条调用记录，查看状态转换、任务尝试和审计事件。</p>
           </aside>
         </section>
 
         <section class="grid lower">
-          <article class="panel table-panel"><div class="section-title"><div><p class="eyebrow">AUTOMATION</p><h2>自动任务</h2></div></div><div class="table-scroll"><table><thead><tr><th>类型</th><th>状态</th><th>尝试</th><th>结果</th><th>处置</th></tr></thead><tbody><tr v-for="task in tasks" :key="task.id"><td>{{ task.type }}</td><td><span class="badge">{{ task.status }}</span></td><td>{{ task.attempt_count }}</td><td>{{ task.manual_disposition?.decision ?? task.last_error_code ?? '—' }}</td><td><button v-if="canManageTasks && task.status === 'MANUAL_REQUIRED'" type="button" @click="beginDisposition(task.id)">人工处置</button><span v-else>—</span></td></tr><tr v-if="!tasks.length"><td colspan="5" class="empty">{{ tasksAvailable ? '暂无自动任务' : '当前角色无权查看任务安全视图' }}</td></tr></tbody></table></div>
+          <article class="panel table-panel"><div class="section-title"><div><h2>自动任务</h2></div></div><div class="table-scroll"><table><thead><tr><th>类型</th><th>状态</th><th>尝试</th><th>结果</th><th>处置</th></tr></thead><tbody><tr v-for="task in tasks" :key="task.id"><td>{{ task.type }}</td><td><span :class="['badge', task.status.toLowerCase()]">{{ task.status }}</span></td><td>{{ task.attempt_count }}</td><td>{{ task.manual_disposition?.decision ?? task.last_error_code ?? '—' }}</td><td><button v-if="canManageTasks && task.status === 'MANUAL_REQUIRED'" type="button" @click="beginDisposition(task.id)">人工处置</button><span v-else>—</span></td></tr><tr v-if="!tasks.length"><td colspan="5" class="empty">{{ tasksAvailable ? '暂无自动任务' : '当前角色无权查看任务安全视图' }}</td></tr></tbody></table></div>
             <form v-if="dispositionTaskId" class="manual-form" @submit.prevent="submitDisposition">
               <label>处置决定<select v-model="dispositionDecision"><option value="CANCEL">取消自动任务</option><option value="CONFIRM_EXECUTED">确认已执行</option><option value="CONFIRM_NOT_EXECUTED">确认未执行</option></select></label>
               <label>处置理由<textarea v-model="dispositionReason" minlength="20" maxlength="500" required></textarea></label>
@@ -348,7 +348,7 @@ onMounted(checkApi);
               <button type="submit" :disabled="loading">复验并提交</button>
             </form>
           </article>
-          <article class="panel nodes"><div class="section-title"><div><p class="eyebrow">NODE HEARTBEATS</p><h2>运行节点</h2></div></div><ul><li v-for="node in nodes" :key="node.instance_id"><div><strong>{{ node.instance_id }}</strong><span>{{ node.role }}</span></div><span :class="['badge', node.freshness.toLowerCase()]">{{ node.freshness }}</span></li><li v-if="!nodes.length" class="empty">暂无节点心跳</li></ul></article>
+          <article class="panel nodes"><div class="section-title"><div><h2>运行节点</h2></div></div><ul><li v-for="node in nodes" :key="node.instance_id"><div><strong>{{ node.instance_id }}</strong><span>{{ node.role }}</span></div><span :class="['badge', node.freshness.toLowerCase()]">{{ node.freshness }}</span></li><li v-if="!nodes.length" class="empty">暂无节点心跳</li></ul></article>
         </section>
       </template>
       </div>
