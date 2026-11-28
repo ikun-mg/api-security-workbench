@@ -170,8 +170,8 @@ function parameterValue(key: string, value: number) {
 <template>
   <section class="experiment panel" aria-labelledby="rule-evaluation-heading">
     <header class="experiment-header">
-      <div><p class="experiment-kicker">固定规则 · 离线回放评估</p><h2 id="rule-evaluation-heading">规则实验室</h2>
-        <p class="experiment-description">检出只是结果的一半，另一半是误判的代价。</p></div>
+      <div><p class="experiment-kicker">固定规则 · 离线回放</p><h2 id="rule-evaluation-heading">固定规则评估报告</h2>
+        <p class="experiment-description">读取已运行的离线报告，按五类场景查看窗口检出、正常误报与漏报。</p></div>
       <button type="button" :disabled="loading" data-testid="load-experiment" @click="loadReport">{{ loading ? '读取实验报告…' : report ? '重新加载结果' : '加载固定规则结果' }}</button>
       <button v-if="canRunDevelopmentSearch" type="button" class="search-button" :disabled="searching || !sessionToken" data-testid="run-development-search" @click="runDevelopmentSearch">{{ searching ? '搜索运行中…' : '运行开发搜索' }}</button>
     </header>
@@ -249,31 +249,33 @@ function parameterValue(key: string, value: number) {
 
 <style scoped>
 .experiment { margin: 0; overflow: hidden; }
-.experiment-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .75rem; padding: 1.4rem 1.5rem 1.25rem; border-bottom: 1px solid var(--line); }
-.experiment-header h2 { font-size: clamp(1.35rem, 2.2vw, 1.7rem); font-weight: 700; letter-spacing: -.02em; }
+.experiment-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .6rem; padding: 1rem 1.25rem; border-bottom: 1px solid var(--line); }
+.experiment-header h2 { font-size: 1rem; font-weight: 600; letter-spacing: -.01em; }
 .experiment-header > div { flex: 1; min-width: min(100%, 300px); }
 .experiment-header > button { flex-shrink: 0; }
-.experiment-header .search-button { color: var(--accent); background: var(--accent-soft); border-color: var(--accent-line); box-shadow: none; }
-.experiment-header .search-button:hover:not(:disabled) { color: #fff; }
-.experiment-kicker { display: inline-block; margin: 0 0 .5rem; padding: .15rem .6rem; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: .76rem; font-weight: 600; }
-.experiment-description { font-size: .9rem; line-height: 1.7; color: var(--muted); margin: .35rem 0 0; }
+.experiment-header > button { min-height: 2rem; padding: .3rem .8rem; font-size: .84rem; }
+.experiment-header .search-button { color: var(--text); background: var(--surface); border-color: var(--line-strong); box-shadow: none; }
+.experiment-header .search-button:hover:not(:disabled) { background: var(--surface-3); border-color: var(--line-strong); }
+.experiment-kicker { margin: 0 0 .25rem; color: var(--muted); font-size: .76rem; font-weight: 500; }
+.experiment-description { font-size: .84rem; line-height: 1.6; color: var(--muted); margin: .25rem 0 0; }
 .experiment-error { margin: 1rem 1.5rem; padding: .8rem 1rem; color: var(--danger); border: 1px solid var(--danger-line); border-radius: var(--radius-sm); background: var(--danger-soft); font-size: .88rem; }
 .experiment-empty { color: var(--muted); font-size: .9rem; text-align: center; padding: 1.3rem; }
-.welcome-analysis { padding: 3.5rem 1.5rem 3.25rem; background: radial-gradient(60% 80% at 50% 0%, var(--accent-soft), transparent 70%); }
-.welcome-analysis h3 { font-size: 1.25rem; margin: 1.1rem 0 .5rem; }
+.welcome-analysis { padding: 3rem 1.5rem 2.75rem; }
+.welcome-analysis h3 { font-size: 1rem; font-weight: 600; margin: .9rem 0 .4rem; }
 .welcome-analysis p { line-height: 1.85; }
-.empty-glyph { display: inline-grid; place-content: center; width: 60px; height: 60px; border-radius: 16px; font-size: 30px; color: var(--accent); background: var(--surface); border: 1px solid var(--accent-line); box-shadow: var(--shadow); }
+.empty-glyph { display: inline-grid; place-content: center; width: 44px; height: 44px; border-radius: 10px; font-size: 22px; color: var(--muted); background: var(--surface-3); }
 .scenario-preview { display: flex; justify-content: center; flex-wrap: wrap; gap: .5rem; margin-top: 1.6rem; }
-.scenario-preview span { padding: .35rem .85rem; border: 1px solid var(--line); border-radius: 999px; font-size: .82rem; color: var(--muted-strong); background: var(--surface); }
-.experiment-context { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; padding: 1.1rem 1.5rem .1rem; }
-.experiment-pill, .chart-tag { color: var(--muted-strong); background: var(--surface-3); border-radius: 999px; padding: .22rem .7rem; font-size: .78rem; font-weight: 500; white-space: nowrap; }
+.scenario-preview span { padding: .2rem .6rem; border: 1px solid var(--line); border-radius: 4px; font-size: .8rem; color: var(--muted-strong); background: var(--surface); }
+.experiment-context { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; padding: 1rem 1.25rem 0; }
+.experiment-pill, .chart-tag { color: var(--muted-strong); border: 1px solid var(--line); background: var(--surface-2); border-radius: 4px; padding: .1rem .5rem; font-size: .76rem; font-weight: 500; white-space: nowrap; }
 .experiment-run { color: var(--muted); font: .78rem var(--mono); overflow-wrap: anywhere; }
-.experiment-note { margin: .65rem 1.5rem; color: var(--muted); font-size: .84rem; line-height: 1.7; }
-.report-ribbon { display: grid; grid-template-columns: 1.3fr repeat(3, 1fr); gap: .75rem; padding: 1rem 1.5rem 0; font-size: .82rem; color: var(--muted); }
-.report-ribbon > span { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: .2rem; padding: .9rem 1rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-2); }
-.report-ribbon b { color: var(--text); font-size: 1.6rem; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-.report-ribbon .ribbon-title { display: block; color: #dbe4ff; background: linear-gradient(135deg, #2f5bea, #1f3aa8); border-color: transparent; }
-.ribbon-title strong { display: block; margin: .2rem 0; color: #fff; font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.experiment-note { margin: .6rem 1.25rem; color: var(--muted); font-size: .82rem; line-height: 1.7; }
+.report-ribbon { display: grid; grid-template-columns: repeat(4, 1fr); margin: 1rem 1.25rem 0; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; font-size: .8rem; color: var(--muted); }
+.report-ribbon > span { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: .25rem; padding: .85rem 1.1rem; border-right: 1px solid var(--line); background: var(--surface); }
+.report-ribbon > span:last-child { border-right: 0; }
+.report-ribbon b { color: var(--text); font-size: 1.45rem; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.report-ribbon .ribbon-title { display: block; background: var(--surface-2); }
+.ribbon-title strong { display: block; margin: .25rem 0; color: var(--text); font-size: 1.45rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .experiment-table-scroll { overflow-x: auto; margin: .8rem 0; border: 1px solid var(--line); border-radius: var(--radius-sm); }
 .experiment-table-scroll h4 { margin: 0; padding: .7rem .9rem; font-size: .88rem; background: var(--surface-2); border-bottom: 1px solid var(--line); }
 table { width: 100%; border-collapse: collapse; min-width: 660px; font-size: .85rem; }
@@ -286,7 +288,7 @@ tbody tr:hover { background: var(--surface-2); }
 .experiment-subheading { display: flex; justify-content: space-between; align-items: baseline; gap: .8rem; margin: 1.4rem 0 .35rem; }
 .experiment-subheading h3 { margin: 0; font-size: .98rem; }
 .experiment-subheading span { color: var(--muted); font-size: .8rem; }
-.experiment-provenance { margin: .6rem 1.5rem; padding: 0; border: 1px solid var(--line); border-radius: var(--radius-sm); color: var(--muted-strong); font-size: .86rem; background: var(--surface); }
+.experiment-provenance { margin: .6rem 1.25rem; padding: 0; border: 1px solid var(--line); border-radius: var(--radius-sm); color: var(--muted-strong); font-size: .85rem; background: var(--surface); }
 .experiment-provenance > summary { display: flex; align-items: center; gap: .5rem; padding: .8rem 1rem; list-style: none; color: var(--text); font-weight: 600; }
 .experiment-provenance > summary::-webkit-details-marker { display: none; }
 .experiment-provenance > summary::before { content: "›"; display: inline-grid; place-content: center; width: 20px; height: 20px; border-radius: 6px; background: var(--surface-3); color: var(--muted-strong); font-size: 1rem; transition: transform .15s; }
@@ -305,7 +307,7 @@ tbody tr:hover { background: var(--surface-2); }
 .experiment-limitations ul { margin: .65rem 0 0; padding-left: 1.1rem; color: var(--muted-strong); font-size: .84rem; line-height: 1.8; }
 .growth-hold-note { color: var(--warning); }
 .development-search { margin-top: .8rem; }
-.development-search .experiment-table-scroll { margin-inline: 1.5rem; }
+.development-search .experiment-table-scroll { margin-inline: 1.25rem; }
 .search-scenarios { margin: 1rem 1.5rem; }
 .search-scenarios summary { color: var(--muted-strong); font-weight: 600; }
 @media (max-width: 900px) { .report-ribbon { grid-template-columns: repeat(2, 1fr); } }

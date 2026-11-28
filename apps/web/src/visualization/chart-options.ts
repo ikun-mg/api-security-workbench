@@ -7,7 +7,7 @@ const gridLine = '#eceff4';
 const shortNames: Record<string, string> = { normal: '正常调用', rule_violation: '明确违规', slow_growth: '缓慢增长', retry_outage: '重试 / 故障', legitimate_batch: '合法批量' };
 export const outcomeSeries = [
   { key: 'tn', name: '正确正常 TN', color: '#a9b4c6' },
-  { key: 'tp', name: '正确检出 TP', color: '#2f5bea' },
+  { key: 'tp', name: '正确检出 TP', color: '#2563eb' },
   { key: 'fp', name: '误报 FP', color: '#e0901f' },
   { key: 'fn', name: '漏报 FN', color: '#d4493a' },
 ] as const;
@@ -36,7 +36,7 @@ export function versionOption(baseline: ChartMetrics, current: ChartMetrics): EC
     yAxis: { type: 'value', min: 0, max: 100, axisLabel: { formatter: '{value}%', color: ink }, splitLine: { lineStyle: { color: gridLine } } },
     series: [
       { name: 'fixed-v2', type: 'bar', barMaxWidth: 24, itemStyle: { color: '#c3cad6', borderRadius: [4, 4, 0, 0] }, data: values(baseline) },
-      { name: 'fixed-v3', type: 'bar', barMaxWidth: 24, itemStyle: { color: '#2f5bea', borderRadius: [4, 4, 0, 0] }, data: values(current) },
+      { name: 'fixed-v3', type: 'bar', barMaxWidth: 24, itemStyle: { color: '#2563eb', borderRadius: [4, 4, 0, 0] }, data: values(current) },
     ],
   };
 }

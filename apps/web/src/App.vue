@@ -27,10 +27,14 @@ const projects = ref<Project[]>([]);
 const selectedProjectId = ref('');
 const workspaceView = ref('experiments');
 const workspaceViews = [
-  { id: 'experiments', label: '实验分析', caption: '固定规则 · 五类场景', index: '01' },
-  { id: 'evidence', label: '调用与任务', caption: '网关记录与执行状态', index: '02' },
-  { id: 'online', label: '在线观察', caption: '权威窗口与来源核验', index: '03' },
-  { id: 'settings', label: '项目设置', caption: '成员、凭据与策略', index: '04' },
+  { id: 'experiments', label: '实验分析', caption: '固定规则 · 五类场景', description: '固定规则在五类合成场景上的离线回放结果：检出、误报、漏报与版本对比。',
+    icon: 'M9 3h6M10 3v6l-5.5 9.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3M7.5 15h9' },
+  { id: 'evidence', label: '调用与任务', caption: '网关记录与执行状态', description: '网关调用记录、自动任务执行状态与运行节点心跳，可导出为运行证据。',
+    icon: 'M3 12h4l3-8 4 16 3-8h4' },
+  { id: 'online', label: '在线观察', caption: '权威窗口与来源核验', description: '网关在线观察窗口与固定规则判定快照，读取时按权威来源核验。',
+    icon: 'M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z' },
+  { id: 'settings', label: '项目设置', caption: '成员、凭据与策略', description: '项目成员、上游凭据、项目令牌与调用策略版本管理；敏感操作需要近期复验。',
+    icon: 'M4 7h9M17 7h3M15 5v4M4 17h3M11 17h9M9 15v4M4 12h13M20 12h0' },
 ];
 const overview = ref<Overview | null>(null);
 const calls = ref<Call[]>([]);
@@ -53,6 +57,11 @@ class ApiError extends Error {
 }
 
 const selectedProject = computed(() => projects.value.find(project => project.id === selectedProjectId.value));
+const currentView = computed(() => workspaceViews.find(view => view.id === workspaceView.value) ?? workspaceViews[0]);
+const roleLabel = computed(() => {
+  if (identity.value?.system_role === 'SYSTEM_ADMIN') return '系统管理员';
+  return ({ PROJECT_OWNER: '项目负责人', PROJECT_MEMBER: '项目成员', AUDITOR: '审计员' } as Record<string, string>)[selectedProjectRole.value ?? ''] ?? '已登录';
+});
 const selectedProjectRole = computed(() => identity.value?.memberships?.find(item => item.project_id === selectedProjectId.value)?.role ?? null);
 const canManageTasks = computed(() => identity.value?.system_role === 'SYSTEM_ADMIN' ||
   identity.value?.memberships?.some(item => item.project_id === selectedProjectId.value && item.role === 'PROJECT_OWNER'));
@@ -236,15 +245,20 @@ onMounted(checkApi);
 </script>
 
 <template>
-  <main class="shell">
+  <main :class="['shell', { 'is-console': token && !mfaEnrollment }]">
     <header class="topbar">
-      <div class="brand"><span class="brand-mark" aria-hidden="true">S<span>·</span></span><div><h1>API 安全管控</h1><p class="eyebrow">调用网关 · 规则管控 · 运行证据</p></div></div>
-      <div class="topbar-meta"><span class="environment-label">本地工作台</span><span :class="['health', apiState]">{{ apiState === 'online' ? 'API 已连接' : apiState === 'offline' ? 'API 未连接' : '检查连接中' }}</span></div>
+      <div class="brand"><span class="brand-mark" aria-hidden="true">S<span>·</span></span><h1>API 安全管控平台</h1></div>
+      <nav v-if="token && !mfaEnrollment" class="toolbar" aria-label="项目控制">
+        <label><span class="toolbar-label">项目</span><select v-model="selectedProjectId" @change="loadWorkspace"><option v-for="project in projects" :key="project.id" :value="project.id">{{ project.name }} · {{ project.status }}</option></select></label>
+        <div class="actions"><span class="identity" :title="identity?.system_role ?? ''">{{ roleLabel }}</span><button type="button" class="quiet" @click="signOut">退出</button></div>
+      </nav>
+      <div class="topbar-meta"><span class="environment-label">本地部署</span><span :class="['health', apiState]">{{ apiState === 'online' ? 'API 已连接' : apiState === 'offline' ? 'API 未连接' : '检查连接中' }}</span></div>
     </header>
 
     <section v-if="!token" class="login panel">
-      <div class="login-intro"><p class="eyebrow">SECURITY, WITH EVIDENCE.</p><h2>每一次调用，<br>都有据可查。</h2><p>固定规则判定、自动任务与运行证据，在同一工作台查看。</p><div class="login-features"><span>01 / 规则实验</span><span>02 / 调用追踪</span><span>03 / 安全管控</span></div><p class="login-footnote">会话仅保存在页面内存，刷新后需重新登录。</p></div>
+      <div class="login-intro"><p class="eyebrow">网络安全实训 · 本地部署</p><h2>API 安全调用与<br>自动化管控系统</h2><p>统一调用网关、项目级访问控制、固定规则检测与异常自动处置。</p><ul class="login-features"><li>调用网关与项目令牌</li><li>固定规则检测与在线观察</li><li>自动任务与人工处置</li><li>运行证据导出与审计</li></ul><p class="login-footnote">会话仅保存在页面内存，刷新后需重新登录。</p></div>
       <form @submit.prevent="login">
+        <h3 class="login-title">登录控制台</h3>
         <label>邮箱<input v-model="email" type="email" autocomplete="username" required></label>
         <label>密码<input v-model="password" type="password" autocomplete="current-password" required></label>
         <label>动态验证码（如已启用）<input v-model="otp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6"></label>
@@ -261,97 +275,106 @@ onMounted(checkApi);
       </form>
     </section>
 
-    <template v-else>
-      <nav class="toolbar panel" aria-label="项目控制">
-        <label>当前项目<select v-model="selectedProjectId" @change="loadWorkspace"><option v-for="project in projects" :key="project.id" :value="project.id">{{ project.name }} · {{ project.status }}</option></select></label>
-        <div class="actions"><button type="button" @click="loadWorkspace">刷新</button><button type="button" @click="exportEvidence('json')">导出 JSON</button><button type="button" @click="exportEvidence('csv')">导出 CSV</button><button type="button" class="quiet" @click="signOut">退出</button></div>
-      </nav>
+    <div v-else class="console">
+      <aside class="sidebar">
+        <p class="sidebar-heading">工作台</p>
+        <nav class="workspace-nav" aria-label="工作台导航">
+          <button v-for="view in workspaceViews" :key="view.id" type="button" :aria-pressed="workspaceView === view.id" :aria-controls="'view-' + view.id" @click="workspaceView = view.id">
+            <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="view.icon" /></svg><span><strong>{{ view.label }}</strong><small>{{ view.caption }}</small></span>
+          </button>
+        </nav>
+      </aside>
 
-      <nav class="workspace-nav" aria-label="工作台导航">
-        <button v-for="view in workspaceViews" :key="view.id" type="button" :aria-pressed="workspaceView === view.id" :aria-controls="'view-' + view.id" @click="workspaceView = view.id">
-          <span class="nav-index">{{ view.index }}</span><span><strong>{{ view.label }}</strong><small>{{ view.caption }}</small></span>
-        </button>
-      </nav>
+      <div class="console-main">
+        <header class="page-header">
+          <div>
+            <p class="breadcrumb">{{ selectedProject?.name ?? '未选择项目' }} <span aria-hidden="true">/</span> {{ currentView.label }}</p>
+            <h2 class="page-title">{{ currentView.label }}</h2>
+            <p class="page-desc">{{ currentView.description }}</p>
+          </div>
+          <div class="page-actions"><button type="button" @click="loadWorkspace">刷新</button><button type="button" @click="exportEvidence('json')">导出 JSON</button><button type="button" @click="exportEvidence('csv')">导出 CSV</button></div>
+        </header>
 
-      <div id="view-settings" v-show="workspaceView === 'settings'" class="workspace-view">
-      <ProjectManagement
-        :session-token="token"
-        :project-id="selectedProjectId"
-        :project="selectedProject ?? null"
-        :system-role="identity?.system_role ?? 'NONE'"
-        :project-role="selectedProjectRole"
-        :mfa-enabled="identity?.mfa_enabled ?? false"
-        @projects-changed="refreshIdentityAndProjects"
-        @identity-changed="refreshIdentityAndProjects()"
-        @enroll-mfa="startEnrollment"
-        @session-expired="expireSession"
-      />
+        <div id="view-settings" v-show="workspaceView === 'settings'" class="workspace-view">
+        <ProjectManagement
+          :session-token="token"
+          :project-id="selectedProjectId"
+          :project="selectedProject ?? null"
+          :system-role="identity?.system_role ?? 'NONE'"
+          :project-role="selectedProjectRole"
+          :mfa-enabled="identity?.mfa_enabled ?? false"
+          @projects-changed="refreshIdentityAndProjects"
+          @identity-changed="refreshIdentityAndProjects()"
+          @enroll-mfa="startEnrollment"
+          @session-expired="expireSession"
+        />
+        </div>
+
+        <div id="view-experiments" v-show="workspaceView === 'experiments'" class="workspace-view">
+        <RuleEvaluation :session-token="token" :can-run-development-search="identity?.system_role === 'SYSTEM_ADMIN'" />
+        </div>
+
+        <div id="view-online" v-show="workspaceView === 'online'" class="workspace-view">
+        <OnlineRuleWindows
+          :session-token="token"
+          :project-id="selectedProjectId"
+          :system-role="identity?.system_role ?? 'NONE'"
+          :project-role="selectedProjectRole"
+          @session-expired="expireSession"
+        />
+        </div>
+
+        <p v-if="error" role="alert" class="error">{{ error }}</p>
+        <p v-if="loading" role="status" class="loading">正在读取权威记录…</p>
+        <p v-if="!selectedProjectId" class="empty panel">当前账号没有可访问的项目。</p>
+
+        <div id="view-evidence" v-show="workspaceView === 'evidence'" class="workspace-view">
+        <template v-if="overview && selectedProject">
+          <section class="metrics" aria-label="项目指标">
+            <article><span>调用总数</span><strong>{{ overview.counts.calls }}</strong></article>
+            <article :class="{ alert: overview.counts.execution_unknown > 0 }"><span>执行未知</span><strong>{{ overview.counts.execution_unknown }}</strong></article>
+            <article><span>自动任务</span><strong>{{ overview.counts.automation_tasks }}</strong></article>
+            <article :class="{ alert: overview.counts.manual_required > 0 }"><span>需人工介入</span><strong>{{ overview.counts.manual_required }}</strong></article>
+            <article><span>拒绝事件</span><strong>{{ overview.counts.denied_events }}</strong></article>
+            <article><span>通道状态</span><strong>{{ overview.channel.status }}</strong></article>
+          </section>
+
+          <section class="context panel">
+            <div><span class="label">项目</span><strong>{{ selectedProject.name }}</strong></div>
+            <div><span class="label">权威数据</span><strong>{{ overview.data_scope.authority }}</strong></div>
+            <div><span class="label">上游证据</span><strong>{{ overview.data_scope.upstream }}</strong></div>
+            <div><span class="label">更新时间</span><strong>{{ new Date(overview.updated_at).toLocaleString('zh-CN') }}</strong></div>
+          </section>
+
+          <section class="grid">
+            <article class="panel table-panel">
+              <div class="section-title"><div><h2>调用记录</h2></div><span>最近 {{ calls.length }} 条</span></div>
+              <div class="table-scroll"><table><thead><tr><th>Request ID</th><th>状态</th><th>模型</th><th>时间</th></tr></thead><tbody><tr v-for="call in calls" :key="call.id" tabindex="0" :class="{ selected: selectedCall?.request_id === call.request_id }" @click="showCall(call.request_id)" @keydown.enter="showCall(call.request_id)"><td><code>{{ call.request_id }}</code></td><td><span :class="['badge', call.state.toLowerCase()]">{{ call.state }}</span></td><td>{{ call.model }}</td><td>{{ new Date(call.created_at).toLocaleString('zh-CN') }}</td></tr><tr v-if="!calls.length"><td colspan="4" class="empty">暂无调用证据</td></tr></tbody></table></div>
+            </article>
+
+            <aside class="panel detail">
+              <h2>调用证据链</h2>
+              <pre v-if="selectedCall">{{ JSON.stringify(selectedCall, null, 2) }}</pre>
+              <p v-else class="empty">选择一条调用记录，查看状态转换、任务尝试和审计事件。</p>
+            </aside>
+          </section>
+
+          <section class="grid lower">
+            <article class="panel table-panel"><div class="section-title"><div><h2>自动任务</h2></div><span>{{ tasks.length }} 条</span></div><div class="table-scroll"><table><thead><tr><th>类型</th><th>状态</th><th>尝试</th><th>结果</th><th>处置</th></tr></thead><tbody><tr v-for="task in tasks" :key="task.id"><td><code>{{ task.type }}</code></td><td><span :class="['badge', task.status.toLowerCase()]">{{ task.status }}</span></td><td>{{ task.attempt_count }}</td><td>{{ task.manual_disposition?.decision ?? task.last_error_code ?? '—' }}</td><td><button v-if="canManageTasks && task.status === 'MANUAL_REQUIRED'" type="button" @click="beginDisposition(task.id)">人工处置</button><span v-else>—</span></td></tr><tr v-if="!tasks.length"><td colspan="5" class="empty">{{ tasksAvailable ? '暂无自动任务' : '当前角色无权查看任务安全视图' }}</td></tr></tbody></table></div>
+              <form v-if="dispositionTaskId" class="manual-form" @submit.prevent="submitDisposition">
+                <label>处置决定<select v-model="dispositionDecision"><option value="CANCEL">取消自动任务</option><option value="CONFIRM_EXECUTED">确认已执行</option><option value="CONFIRM_NOT_EXECUTED">确认未执行</option></select></label>
+                <label>处置理由<textarea v-model="dispositionReason" minlength="20" maxlength="500" required></textarea></label>
+                <label>证据引用（确认执行结论时必填）<input v-model="dispositionEvidence" pattern="[A-Za-z0-9][A-Za-z0-9._:/-]{0,159}"></label>
+                <label>当前密码<input v-model="dispositionPassword" type="password" autocomplete="current-password" required></label>
+                <label>动态验证码<input v-model="dispositionOtp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label>
+                <button type="submit" :disabled="loading">复验并提交</button>
+              </form>
+            </article>
+            <article class="panel nodes"><div class="section-title"><div><h2>运行节点</h2></div><span>{{ nodes.length }} 个实例</span></div><ul><li v-for="node in nodes" :key="node.instance_id"><div><strong>{{ node.instance_id }}</strong><span>{{ node.role }} · 最近心跳 {{ new Date(node.last_seen_at).toLocaleTimeString('zh-CN') }}</span></div><span :class="['badge', node.freshness.toLowerCase()]">{{ node.freshness }}</span></li><li v-if="!nodes.length" class="empty">暂无节点心跳</li></ul></article>
+          </section>
+        </template>
+        </div>
       </div>
-
-      <div id="view-experiments" v-show="workspaceView === 'experiments'" class="workspace-view">
-      <RuleEvaluation :session-token="token" :can-run-development-search="identity?.system_role === 'SYSTEM_ADMIN'" />
-      </div>
-
-      <div id="view-online" v-show="workspaceView === 'online'" class="workspace-view">
-      <OnlineRuleWindows
-        :session-token="token"
-        :project-id="selectedProjectId"
-        :system-role="identity?.system_role ?? 'NONE'"
-        :project-role="selectedProjectRole"
-        @session-expired="expireSession"
-      />
-      </div>
-
-      <p v-if="error" role="alert" class="error">{{ error }}</p>
-      <p v-if="loading" role="status" class="loading">正在读取权威记录…</p>
-      <p v-if="!selectedProjectId" class="empty panel">当前账号没有可访问的项目。</p>
-
-      <div id="view-evidence" v-show="workspaceView === 'evidence'" class="workspace-view">
-      <template v-if="overview && selectedProject">
-        <section class="context panel">
-          <div><span class="label">项目</span><strong>{{ selectedProject.name }}</strong></div>
-          <div><span class="label">权威数据</span><strong>{{ overview.data_scope.authority }}</strong></div>
-          <div><span class="label">上游证据</span><strong>{{ overview.data_scope.upstream }}</strong></div>
-          <div><span class="label">更新时间</span><strong>{{ new Date(overview.updated_at).toLocaleString('zh-CN') }}</strong></div>
-        </section>
-
-        <section class="metrics" aria-label="项目指标">
-          <article><span>调用总数</span><strong>{{ overview.counts.calls }}</strong></article>
-          <article :class="{ alert: overview.counts.execution_unknown > 0 }"><span>执行未知</span><strong>{{ overview.counts.execution_unknown }}</strong></article>
-          <article><span>自动任务</span><strong>{{ overview.counts.automation_tasks }}</strong></article>
-          <article :class="{ alert: overview.counts.manual_required > 0 }"><span>需人工介入</span><strong>{{ overview.counts.manual_required }}</strong></article>
-          <article><span>拒绝事件</span><strong>{{ overview.counts.denied_events }}</strong></article>
-          <article><span>通道状态</span><strong>{{ overview.channel.status }}</strong></article>
-        </section>
-
-        <section class="grid">
-          <article class="panel table-panel">
-            <div class="section-title"><div><h2>调用记录</h2></div><span>{{ calls.length }} 条</span></div>
-            <div class="table-scroll"><table><thead><tr><th>Request ID</th><th>状态</th><th>模型</th><th>时间</th></tr></thead><tbody><tr v-for="call in calls" :key="call.id" tabindex="0" @click="showCall(call.request_id)" @keydown.enter="showCall(call.request_id)"><td><code>{{ call.request_id }}</code></td><td><span :class="['badge', call.state.toLowerCase()]">{{ call.state }}</span></td><td>{{ call.model }}</td><td>{{ new Date(call.created_at).toLocaleString('zh-CN') }}</td></tr><tr v-if="!calls.length"><td colspan="4" class="empty">暂无调用证据</td></tr></tbody></table></div>
-          </article>
-
-          <aside class="panel detail">
-            <h2>调用证据链</h2>
-            <pre v-if="selectedCall">{{ JSON.stringify(selectedCall, null, 2) }}</pre>
-            <p v-else class="empty">选择一条调用记录，查看状态转换、任务尝试和审计事件。</p>
-          </aside>
-        </section>
-
-        <section class="grid lower">
-          <article class="panel table-panel"><div class="section-title"><div><h2>自动任务</h2></div></div><div class="table-scroll"><table><thead><tr><th>类型</th><th>状态</th><th>尝试</th><th>结果</th><th>处置</th></tr></thead><tbody><tr v-for="task in tasks" :key="task.id"><td>{{ task.type }}</td><td><span :class="['badge', task.status.toLowerCase()]">{{ task.status }}</span></td><td>{{ task.attempt_count }}</td><td>{{ task.manual_disposition?.decision ?? task.last_error_code ?? '—' }}</td><td><button v-if="canManageTasks && task.status === 'MANUAL_REQUIRED'" type="button" @click="beginDisposition(task.id)">人工处置</button><span v-else>—</span></td></tr><tr v-if="!tasks.length"><td colspan="5" class="empty">{{ tasksAvailable ? '暂无自动任务' : '当前角色无权查看任务安全视图' }}</td></tr></tbody></table></div>
-            <form v-if="dispositionTaskId" class="manual-form" @submit.prevent="submitDisposition">
-              <label>处置决定<select v-model="dispositionDecision"><option value="CANCEL">取消自动任务</option><option value="CONFIRM_EXECUTED">确认已执行</option><option value="CONFIRM_NOT_EXECUTED">确认未执行</option></select></label>
-              <label>处置理由<textarea v-model="dispositionReason" minlength="20" maxlength="500" required></textarea></label>
-              <label>证据引用（确认执行结论时必填）<input v-model="dispositionEvidence" pattern="[A-Za-z0-9][A-Za-z0-9._:/-]{0,159}"></label>
-              <label>当前密码<input v-model="dispositionPassword" type="password" autocomplete="current-password" required></label>
-              <label>动态验证码<input v-model="dispositionOtp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label>
-              <button type="submit" :disabled="loading">复验并提交</button>
-            </form>
-          </article>
-          <article class="panel nodes"><div class="section-title"><div><h2>运行节点</h2></div></div><ul><li v-for="node in nodes" :key="node.instance_id"><div><strong>{{ node.instance_id }}</strong><span>{{ node.role }}</span></div><span :class="['badge', node.freshness.toLowerCase()]">{{ node.freshness }}</span></li><li v-if="!nodes.length" class="empty">暂无节点心跳</li></ul></article>
-        </section>
-      </template>
-      </div>
-    </template>
+    </div>
   </main>
 </template>
