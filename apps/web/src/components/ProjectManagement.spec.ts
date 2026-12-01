@@ -22,10 +22,12 @@ beforeEach(() => {
       allowed_model: 'gpt-4.1-mini-2025-04-14', credential_configured: true, status: 'ACTIVE' },
     [`/api/v1/projects/${projectA}/tokens`]: [],
     [`/api/v1/projects/${projectA}/policies`]: [],
+    [`/api/v1/projects/${projectA}/api-bans`]: [],
     [`/api/v1/projects/${projectB}/members`]: [],
     [`/api/v1/projects/${projectB}/upstream`]: null,
     [`/api/v1/projects/${projectB}/tokens`]: [],
     [`/api/v1/projects/${projectB}/policies`]: [],
+    [`/api/v1/projects/${projectB}/api-bans`]: [],
     '/api/v1/auth/reauth': { reauthenticated_until: '2030-01-01T00:00:00Z' },
   };
   rejected = {};
@@ -58,6 +60,38 @@ async function fillReauth(wrapper: ReturnType<typeof mountPanel>) {
 }
 
 describe('project management workbench', () => {
+  it('lets only an administrator create and revoke an exact project/operation ban after reauthentication', async () => {
+    const banId = '44444444-4444-4444-8444-444444444444';
+    responses[`POST /api/v1/projects/${projectA}/api-bans`] = { id: banId };
+    const wrapper = mountPanel('SYSTEM_ADMIN');
+    await flushPromises();
+    await wrapper.get('.api-ban-form select').setValue('HARNESS_ECHO');
+    await wrapper.get('.api-ban-form input[type=datetime-local]').setValue('2029-12-01T12:00');
+    await wrapper.get('.api-ban-form input[placeholder]').setValue('受控演示期间只封禁当前项目的 Echo 调用');
+    await fillReauth(wrapper);
+    await wrapper.get('.api-ban-form').trigger('submit');
+    await flushPromises();
+    // The browser-side 24-hour guard rejects a stale demonstration date.
+    expect(calls.some(call => call.method === 'POST' && call.path.endsWith('/api-bans'))).toBe(false);
+    expect(wrapper.get('[role=alert]').text()).toContain('24 小时');
+    const nearExpiry = new Date(Date.now() + 10 * 60_000);
+    const local = `${nearExpiry.getFullYear()}-${String(nearExpiry.getMonth() + 1).padStart(2, '0')}-${String(nearExpiry.getDate()).padStart(2, '0')}T${String(nearExpiry.getHours()).padStart(2, '0')}:${String(nearExpiry.getMinutes()).padStart(2, '0')}`;
+    responses[`/api/v1/projects/${projectA}/api-bans`] = [{ id: banId, operation: 'HARNESS_ECHO', reason: '受控演示期间只封禁当前项目的 Echo 调用', expires_at: new Date(Date.now() + 600_000).toISOString(), active: true, revoked_at: null }];
+    responses[`POST /api/v1/projects/${projectA}/api-bans/${banId}/revoke`] = { id: banId, active: false };
+    await wrapper.get('.api-ban-form input[type=datetime-local]').setValue(local);
+    await wrapper.get('.api-ban-form').trigger('submit');
+    await flushPromises();
+    expect(calls.find(call => call.method === 'POST' && call.path.endsWith('/api-bans'))?.body).toMatchObject({ operation: 'HARNESS_ECHO' });
+    expect(calls.some(call => call.path === '/api/v1/auth/reauth')).toBe(true);
+    await wrapper.get('[aria-label="接口级临时封禁"] button.quiet').trigger('click');
+    await flushPromises();
+    expect(calls.some(call => call.method === 'POST' && call.path.endsWith(`/${banId}/revoke`))).toBe(true);
+    wrapper.unmount();
+    const owner = mountPanel('PROJECT_OWNER');
+    await flushPromises();
+    expect(owner.find('.api-ban-form').exists()).toBe(false);
+    expect(calls.some(call => call.path.includes(`${projectB}/api-bans`))).toBe(false);
+  });
   it('creates a project only after reauthentication and emits its authoritative ID', async () => {
     responses['POST /api/v1/projects'] = { id: projectB, name: '新项目', status: 'ACTIVE' };
     const wrapper = mountPanel('SYSTEM_ADMIN', '');

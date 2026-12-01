@@ -12,6 +12,7 @@ export interface HarnessRecord {
   id: string;
   testRunId: string;
   clientRequestId?: string;
+  endpoint: '/v1/responses' | '/v1/echo';
   stages: Array<{ stage: HarnessStage; at: string }>;
   createdAt: string;
 }
@@ -38,13 +39,14 @@ export class HarnessStore {
 
   setReady(ready: boolean): void { this.ready = ready; }
 
-  create(testRunId: string, clientRequestId?: string): HarnessRecord {
+  create(testRunId: string, clientRequestId?: string, endpoint: '/v1/responses' | '/v1/echo' = '/v1/responses'): HarnessRecord {
     const id = `hresp_${randomUUID()}`;
     const createdAt = new Date().toISOString();
     const record: HarnessRecord = {
       id,
       testRunId,
       clientRequestId,
+      endpoint,
       createdAt,
       stages: [],
     };

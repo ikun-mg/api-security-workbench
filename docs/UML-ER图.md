@@ -16,6 +16,8 @@ erDiagram
   UPSTREAM_SERVICES ||--o{ UPSTREAM_PROBES : checks
   PROJECTS ||--o{ POLICY_VERSIONS : versions
   PROJECTS ||--o{ GATEWAY_REQUESTS : receives
+  PROJECTS ||--o{ PROJECT_API_BANS : scopes
+  USERS ||--o{ PROJECT_API_BANS : creates_or_revokes
   PROJECTS ||--o{ ONLINE_RULE_EVENTS : observes
   PROJECTS ||--o{ ONLINE_RULE_WINDOWS : groups
   PROJECTS ||--o{ ONLINE_OBSERVATION_GAPS : records_absent_intervals
@@ -76,6 +78,15 @@ erDiagram
     uuid project_id FK
     string request_digest
     string status
+  }
+  PROJECT_API_BANS {
+    uuid id PK
+    uuid project_id FK
+    string operation
+    datetime expires_at
+    datetime revoked_at
+    uuid created_by FK
+    uuid revoked_by FK
   }
   ONLINE_RULE_EVENTS {
     uuid id PK

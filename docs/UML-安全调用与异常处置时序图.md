@@ -17,7 +17,12 @@ sequenceDiagram
 
   C->>E: POST /gateway/responses + 项目令牌 + 幂等键
   E->>G: 已校验请求体与 request_id
-  G->>D: 项目锁内读取令牌/策略/通道/配额
+  G->>D: 项目锁内读取令牌和精确接口封禁
+  alt 封禁有效
+    D-->>G: project_id + operation 命中
+    G-->>C: 403 API_TEMP_BANNED；不发送上游
+  else 未封禁
+    G->>D: 读取幂等绑定/策略/通道/配额
   D-->>G: 权威允许
   G->>D: 创建请求、幂等绑定及发送前转换
   opt 隔离环境显式 observe
@@ -38,6 +43,7 @@ sequenceDiagram
     G->>D: 预建并锁住窗口行，重复事件不增加计数
   end
   G-->>C: 原结果 + replayed=true
+  end
 ```
 
 ## 超时、核对与人工处置

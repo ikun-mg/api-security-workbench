@@ -45,14 +45,14 @@ const server = createServer(async (request, response) => {
         : send(response, 503, { status: 'unavailable', capability: 'responses' });
     }
 
-    if (request.method === 'POST' && url.pathname === '/v1/responses') {
+    if (request.method === 'POST' && (url.pathname === '/v1/responses' || url.pathname === '/v1/echo')) {
       const testRunId = request.headers['x-test-run-id'];
       if (typeof testRunId !== 'string' || !/^[A-Za-z0-9._:-]{1,128}$/.test(testRunId)) {
         return send(response, 400, { error: 'valid x-test-run-id required' });
       }
       const clientRequestId = typeof request.headers['x-client-request-id'] === 'string'
         ? request.headers['x-client-request-id'] : undefined;
-      const record = store.create(testRunId, clientRequestId);
+      const record = store.create(testRunId, clientRequestId, url.pathname);
       store.stage(record, 'headers_received');
       const body = await readJson(request);
       store.stage(record, 'body_received');

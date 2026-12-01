@@ -17,7 +17,8 @@ function harness(rate: number, concurrency: number) {
     async transaction(work: (manager: unknown) => Promise<unknown>) {
       let release = () => {};
       const manager = {
-        async query(_sql: string, [key]: string[]) {
+        async query(sql: string, [key]: string[]) {
+          if (!sql.includes('pg_advisory_xact_lock')) return [];
           const previous = locks.get(key) ?? Promise.resolve();
           const next = new Promise<void>(resolve => { release = resolve; });
           locks.set(key, next);

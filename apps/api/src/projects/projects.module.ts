@@ -4,6 +4,7 @@ import {
   AuditEventEntity,
   MembershipEntity,
   PolicyVersionEntity,
+  ProjectApiBanEntity,
   ProjectEntity,
   ProjectTokenEntity,
   UpstreamCredentialEntity,
@@ -17,6 +18,8 @@ import { ProjectsService } from './projects.service.js';
 import { ProjectTokenAuthService } from './project-token-auth.service.js';
 import { ProjectTokenController } from './project-token.controller.js';
 import { ProjectTokenGuard } from './project-token.guard.js';
+import { ProjectApiBansController } from './project-api-bans.controller.js';
+import { ProjectApiBansService } from './project-api-bans.service.js';
 
 @Module({
   imports: [
@@ -30,11 +33,12 @@ import { ProjectTokenGuard } from './project-token.guard.js';
       UpstreamCredentialEntity,
       UpstreamProbeEntity,
       PolicyVersionEntity,
+      ProjectApiBanEntity,
       AuditEventEntity,
     ]),
   ],
-  controllers: [ProjectsController, ProjectTokenController],
-  providers: [ProjectsService, ProjectTokenAuthService, ProjectTokenGuard],
+  controllers: [ProjectsController, ProjectTokenController, ProjectApiBansController],
+  providers: [ProjectsService, ProjectTokenAuthService, ProjectTokenGuard, ProjectApiBansService],
   exports: [ProjectsService, ProjectTokenAuthService, ProjectTokenGuard],
 })
 export class ProjectsModule {}

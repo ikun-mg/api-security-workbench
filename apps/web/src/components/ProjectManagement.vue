@@ -8,6 +8,7 @@ type Upstream = { kind: string; base_url: string; allowed_model: string; credent
 type ProjectToken = { id: string; name: string; status: string; display_prefix: string; display_suffix: string; expires_at: string; revoked_at: string | null };
 type Policy = { id: string; version: number; allowed_model: string; max_requests_per_minute: number; max_concurrency: number; max_input_chars: number };
 type IssuedToken = { token: string; name: string };
+type ApiBan = { id: string; operation: 'RESPONSES' | 'HARNESS_ECHO'; reason: string; expires_at: string; active: boolean; revoked_at: string | null };
 
 const props = defineProps<{
   sessionToken: string;
@@ -32,6 +33,10 @@ const members = ref<Member[]>([]);
 const upstream = ref<Upstream | null>(null);
 const projectTokens = ref<ProjectToken[]>([]);
 const policies = ref<Policy[]>([]);
+const apiBans = ref<ApiBan[]>([]);
+const banOperation = ref<ApiBan['operation']>('RESPONSES');
+const banExpiry = ref('');
+const banReason = ref('');
 const busy = ref(false);
 const loading = ref(false);
 const error = ref('');
@@ -81,6 +86,9 @@ function clearProjectData(): void {
   upstream.value = null;
   projectTokens.value = [];
   policies.value = [];
+  apiBans.value = [];
+  banExpiry.value = '';
+  banReason.value = '';
   oneTimeToken.value = null;
   apiKey.value = '';
   memberUserId.value = '';
@@ -103,7 +111,7 @@ async function load(): Promise<void> {
     users.value = adminUsers;
     if (!projectId) return;
     const base = `/projects/${projectId}`;
-    const [memberRows, upstreamRow, tokenRows, policyRows] = await Promise.all([
+    const [memberRows, upstreamRow, tokenRows, policyRows, banRows] = await Promise.all([
       api<Member[]>(`${base}/members`),
       canReadSecurity.value ? api<Upstream>(`${base}/upstream`).catch((caught: unknown) => {
         if (caught instanceof ApiError && caught.status === 404) return null;
@@ -111,12 +119,14 @@ async function load(): Promise<void> {
       }) : Promise.resolve(null),
       canReadSecurity.value ? api<ProjectToken[]>(`${base}/tokens`) : Promise.resolve([]),
       canReadSecurity.value ? api<Policy[]>(`${base}/policies`) : Promise.resolve([]),
+      isAdmin.value ? api<ApiBan[]>(`${base}/api-bans`) : Promise.resolve([]),
     ]);
     if (generation !== loadGeneration) return;
     members.value = memberRows;
     upstream.value = upstreamRow;
     projectTokens.value = tokenRows;
     policies.value = policyRows;
+    apiBans.value = banRows;
   } catch (caught) {
     if (generation === loadGeneration) error.value = caught instanceof Error ? caught.message : '管理数据读取失败';
   } finally {
@@ -283,6 +293,27 @@ async function createPolicy(): Promise<void> {
     }) });
   }, { reauth: true, message: '新策略版本已创建，历史版本保留' });
 }
+
+async function createApiBan(): Promise<void> {
+  if (!isAdmin.value || !banExpiry.value || !banReason.value) return;
+  const expiresAt = new Date(banExpiry.value);
+  if (!Number.isFinite(expiresAt.getTime()) || expiresAt.getTime() <= Date.now() + 1_000 || expiresAt.getTime() > Date.now() + 24 * 60 * 60 * 1000) {
+    error.value = '到期时间须在未来 1 秒至 24 小时内'; return;
+  }
+  if (!confirmAction(`临时封禁 ${props.project?.name ?? props.projectId} 的 ${banOperation.value} 调用，直到 ${expiresAt.toLocaleString('zh-CN')}？`)) return;
+  await perform(async () => {
+    await api(`${base.value}/api-bans`, { method: 'POST', body: JSON.stringify({
+      operation: banOperation.value, expires_at: expiresAt.toISOString(), reason: banReason.value,
+    }) });
+    banReason.value = ''; banExpiry.value = '';
+  }, { reauth: true, message: '接口封禁已写入权威数据库；到期后自动失效，历史记录保留' });
+}
+
+async function revokeApiBan(row: ApiBan): Promise<void> {
+  if (!isAdmin.value || !row.active || !confirmAction(`提前解除 ${props.project?.name ?? props.projectId} 的 ${row.operation} 封禁？`)) return;
+  await perform(async () => { await api(`${base.value}/api-bans/${row.id}/revoke`, { method: 'POST' }); },
+    { reauth: true, message: '封禁已提前解除；其他项目控制仍独立生效' });
+}
 </script>
 
 <template>
@@ -351,6 +382,19 @@ async function createPolicy(): Promise<void> {
           <label>并发上限<input v-model.number="concurrencyLimit" type="number" min="1" max="1000" required></label>
           <label>单次输入字符上限<input v-model.number="inputLimit" type="number" min="1" max="1000000" required></label>
           <button type="submit" :disabled="busy">创建新策略版本</button>
+        </form>
+      </div>
+
+      <div v-if="isAdmin" class="manage-block" aria-label="接口级临时封禁">
+        <h3>接口级临时封禁</h3>
+        <p>仅影响当前项目所选接口的新调用；到期自动失效。Harness Echo 仅供本地双接口验证，真实上游模式不可调用。</p>
+        <ul class="manage-list"><li v-for="row in apiBans" :key="row.id"><span>{{ row.operation }} · {{ row.active ? '生效中' : row.revoked_at ? '已提前解除' : '已到期' }} · 到期 {{ new Date(row.expires_at).toLocaleString('zh-CN') }} · {{ row.reason }}</span><button v-if="row.active" type="button" class="quiet" :disabled="busy" @click="revokeApiBan(row)">提前解除</button></li></ul>
+        <p v-if="!apiBans.length" class="empty">暂无接口封禁记录。</p>
+        <form class="manage-form api-ban-form" @submit.prevent="createApiBan">
+          <label>接口<select v-model="banOperation"><option value="RESPONSES">Responses 调用</option><option value="HARNESS_ECHO">Harness Echo（仅本地）</option></select></label>
+          <label>封禁到期时间<input v-model="banExpiry" type="datetime-local" required></label>
+          <label>原因<input v-model.trim="banReason" minlength="20" maxlength="500" required placeholder="说明项目和接口的具体风险"></label>
+          <button type="submit" :disabled="busy">确认临时封禁</button>
         </form>
       </div>
 

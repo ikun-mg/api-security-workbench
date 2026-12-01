@@ -13,8 +13,8 @@ flowchart LR
   subgraph api[NestJS API 实例]
     ingress[请求 ID / 1 MiB 解析边界]
     auth[认证与 MFA]
-    projects[项目、成员、令牌、策略]
-    gateway[安全调用网关]
+    projects[项目、成员、令牌、策略\n接口封禁管理]
+    gateway[安全调用网关\n按项目及操作查封禁]
     collector[在线准入与重放事件采集\n显式 observe 候选]
     manual[人工处置]
     evidence[证据与可观测]
@@ -36,7 +36,7 @@ flowchart LR
   end
 
   db[(PostgreSQL\n权威状态与审计链)]
-  harness[测试 Harness\n模拟上游]
+  harness[测试 Harness\nResponses + Echo 双接口]
   adapter[Responses 固定端点适配器\n本地仅假网络验证]
   upstream[真实供应商网络\nWF-08 门禁 未验证]
   scripts[测试/恢复/验收脚本]

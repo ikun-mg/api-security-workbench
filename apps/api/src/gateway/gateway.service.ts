@@ -1,12 +1,13 @@
 import { HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { DataSource, EntityManager, In, IsNull, MoreThan, MoreThanOrEqual, Repository } from 'typeorm';
 import {
   CallTransitionEntity,
   AuditEventEntity,
   GatewayRequestEntity,
   type GatewayState,
+  type GatewayOperation,
   IdempotencyRecordEntity,
   PolicyVersionEntity,
   ProjectEntity,
@@ -44,19 +45,26 @@ export class GatewayService {
     entryRequestId: string,
     idempotencyKey: string,
     input: GatewayResponseDto,
+    operation: GatewayOperation = 'RESPONSES',
   ): Promise<GatewayResult> {
     if (!IDEMPOTENCY_KEY.test(idempotencyKey)) {
-      await this.denied(context, entryRequestId, 'REQUEST_INVALID');
+      await this.denied(context, entryRequestId, 'REQUEST_INVALID', undefined, operation);
       throw coded(HttpStatus.BAD_REQUEST, 'REQUEST_INVALID', 'A valid Idempotency-Key is required');
     }
     const environment = getEnvironment();
+    if (operation === 'HARNESS_ECHO' && environment.upstreamMode !== 'harness') {
+      await this.denied(context, entryRequestId, 'API_NOT_AVAILABLE', undefined, operation);
+      throw coded(HttpStatus.NOT_FOUND, 'API_NOT_AVAILABLE', 'This test operation is unavailable');
+    }
     if (environment.upstreamMode === 'disabled' ||
       (environment.upstreamMode === 'harness' && !environment.harnessBaseUrl) ||
       (environment.upstreamMode === 'openai' && !environment.upstreamWf08Ref)) {
-      await this.denied(context, entryRequestId, 'CHANNEL_PAUSED');
+      await this.denied(context, entryRequestId, 'CHANNEL_PAUSED', undefined, operation);
       throw coded(HttpStatus.SERVICE_UNAVAILABLE, 'CHANNEL_PAUSED', 'Gateway upstream is disabled');
     }
-    const digest = canonicalRequestDigest(input);
+    const baseDigest = canonicalRequestDigest(input);
+    const digest = operation === 'RESPONSES' ? baseDigest
+      : createHash('sha256').update(`HARNESS_ECHO:${baseDigest}`).digest('hex');
     let prepared: { request: GatewayRequestEntity; replay: true } |
       { request: GatewayRequestEntity; replay: false; credential?: { id: string; apiKey: string } };
     let denialPolicy: { id: string; version: number } | undefined;
@@ -78,6 +86,14 @@ export class GatewayService {
       ]);
       if (!authoritativeProject || !authoritativeToken || authoritativeToken.revokedAt) {
         throw coded(HttpStatus.UNAUTHORIZED, 'TOKEN_REVOKED', 'Project token is no longer active');
+      }
+      // The admission lock is shared with administrator ban creation and revocation.
+      // Database time, not an API instance timer, controls expiry for every node.
+      const activeBans = await manager.query<Array<{ id: string }>>(`SELECT id FROM project_api_bans
+        WHERE project_id=$1 AND operation=$2 AND revoked_at IS NULL
+          AND expires_at>clock_timestamp() LIMIT 1`, [context.project.id, operation]);
+      if (activeBans?.length) {
+        throw coded(HttpStatus.FORBIDDEN, 'API_TEMP_BANNED', 'This project operation is temporarily unavailable');
       }
       const existing = await manager.findOneBy(IdempotencyRecordEntity, {
         projectId: context.project.id,
@@ -181,7 +197,7 @@ export class GatewayService {
       });
     } catch (error) {
       if (error instanceof HttpException) {
-        await this.denied(context, entryRequestId, exceptionCode(error), denialPolicy);
+        await this.denied(context, entryRequestId, exceptionCode(error), denialPolicy, operation);
       }
       throw error;
     }
@@ -228,7 +244,8 @@ export class GatewayService {
       }, 5_000);
     });
     try {
-      const response = await Promise.race([fetch(`${harnessBaseUrl.replace(/\/$/, '')}/v1/responses`, {
+      const path = operation === 'HARNESS_ECHO' ? '/v1/echo' : '/v1/responses';
+      const response = await Promise.race([fetch(`${harnessBaseUrl.replace(/\/$/, '')}${path}`, {
         method: 'POST',
         redirect: 'error',
         signal: upstreamAbort.signal,
@@ -327,12 +344,12 @@ export class GatewayService {
   }
 
   private async denied(context: ProjectTokenContext, requestId: string, code: string,
-    policy?: { id: string; version: number }): Promise<void> {
+    policy?: { id: string; version: number }, operation: GatewayOperation = 'RESPONSES'): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
       const audit = await manager.save(this.auditEvents.create({
         id: randomUUID(), projectId: context.project.id, actorUserId: null, requestId,
         action: 'GATEWAY_REQUEST', outcome: 'DENIED', resourceType: 'PROJECT_TOKEN',
-        resourceId: context.token.id, metadata: { code },
+        resourceId: context.token.id, metadata: { code, operation },
       }));
       if (policy) await appendProjectDeniedEvent(manager, audit, policy);
     });

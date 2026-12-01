@@ -44,6 +44,13 @@ classDiagram
     +CallStatus status
     +string upstreamResponseId
   }
+  class ProjectApiBan {
+    +UUID projectId
+    +GatewayOperation operation
+    +datetime expiresAt
+    +datetime revokedAt
+    +UUID createdBy
+  }
   class OnlineRuleEvent {
     +UUID id
     +string operationKey
@@ -138,6 +145,8 @@ classDiagram
   Project "1" --> "0..*" ProjectToken
   Project "1" --> "0..*" PolicyVersion
   Project "1" --> "0..*" GatewayRequest
+  Project "1" --> "0..*" ProjectApiBan
+  User "1" --> "0..*" ProjectApiBan : creates_or_revokes
   Project "1" --> "0..*" OnlineRuleWindow
   Project "1" --> "0..*" OnlineObservationGap
   Project "1" --> "0..*" OnlineRuleAction
@@ -156,6 +165,7 @@ classDiagram
   AutomationTask "1" --> "0..1" ManualDisposition
   Project "1" --> "0..*" AuditEvent
   GatewayService ..> GatewayRequest
+  GatewayService ..> ProjectApiBan : admission_check
   GatewayService ..> IdempotencyRecord
   GatewayService ..> OnlineRuleEvent
   GatewayService ..> AuditEvent : atomic_denial

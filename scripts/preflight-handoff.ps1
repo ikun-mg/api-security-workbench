@@ -107,9 +107,12 @@ try {
   $requirementAudit = $requirementJson | ConvertFrom-Json
   Assert-True ($requirementAudit.requirement_traceability -eq 'passed') 'Requirement check did not report success'
 
-  Invoke-Native { docker version --format '{{.Server.Version}}' *> $null } 'Docker Engine is unavailable'
-  $dockerVersion = (& docker version --format '{{.Server.Version}}').Trim()
-  Assert-True ($LASTEXITCODE -eq 0 -and $dockerVersion) 'Cannot read Docker Engine version'
+  $dockerVersion = 'not_checked'
+  if (-not $SkipRuntime) {
+    Invoke-Native { docker version --format '{{.Server.Version}}' *> $null } 'Docker Engine is unavailable'
+    $dockerVersion = (& docker version --format '{{.Server.Version}}').Trim()
+    Assert-True ($LASTEXITCODE -eq 0 -and $dockerVersion) 'Cannot read Docker Engine version'
+  }
   $composeVersion = (& docker compose version --short).Trim()
   Assert-True ($LASTEXITCODE -eq 0 -and $composeVersion) 'Docker Compose is unavailable'
   Invoke-Native { docker compose -f $compose --profile tools --profile multi-instance --profile multi-worker config --quiet } 'Compose configuration is invalid'

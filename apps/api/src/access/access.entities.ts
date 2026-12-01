@@ -24,6 +24,7 @@ export type GatewayState =
   | 'CLOSED';
 export type AutomationTaskStatus = 'PENDING' | 'RUNNING' | 'RETRY_WAIT' | 'SUCCEEDED' | 'FAILED' | 'MANUAL_REQUIRED' | 'CANCELLED';
 export type ChannelStatus = 'ACTIVE' | 'AUTO_PAUSED' | 'PROBING' | 'RECOVERING' | 'MANUAL_HOLD' | 'DISABLED';
+export type GatewayOperation = 'RESPONSES' | 'HARNESS_ECHO';
 
 @Entity('users')
 export class UserEntity {
@@ -179,6 +180,20 @@ export class GatewayRequestEntity {
   @Column({ name: 'error_code', type: 'varchar', length: 64, nullable: true }) errorCode!: string | null;
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
   @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' }) updatedAt!: Date;
+}
+
+@Entity('project_api_bans')
+export class ProjectApiBanEntity {
+  @PrimaryColumn('uuid') id!: string;
+  @Index() @Column({ name: 'project_id', type: 'uuid' }) projectId!: string;
+  @Column({ type: 'varchar', length: 32 }) operation!: GatewayOperation;
+  @Column({ type: 'varchar', length: 500 }) reason!: string;
+  @Column({ name: 'created_by', type: 'uuid' }) createdBy!: string;
+  @Column({ name: 'request_id', type: 'varchar', length: 128 }) requestId!: string;
+  @Column({ name: 'expires_at', type: 'timestamptz' }) expiresAt!: Date;
+  @Column({ name: 'revoked_at', type: 'timestamptz', nullable: true }) revokedAt!: Date | null;
+  @Column({ name: 'revoked_by', type: 'uuid', nullable: true }) revokedBy!: string | null;
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
 }
 
 export type OnlineRuleEventKind = 'ADMITTED' | 'IDEMPOTENCY_REPLAY' | 'PROJECT_DENIED';
@@ -385,6 +400,7 @@ export const ACCESS_ENTITIES = [
   UpstreamProbeEntity,
   PolicyVersionEntity,
   GatewayRequestEntity,
+  ProjectApiBanEntity,
   OnlineRuleEventEntity,
   OnlineRuleWindowEntity,
   OnlineObservationGapEntity,
