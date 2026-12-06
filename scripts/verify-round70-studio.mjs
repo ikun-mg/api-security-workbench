@@ -5,7 +5,8 @@ import { chromium } from 'playwright-core';
 
 const deployed = process.argv.includes('--deployed');
 const origin = deployed ? 'http://127.0.0.1:8080' : 'http://127.0.0.1:4175';
-const output = resolve('docs/evidence/第70轮');
+// Rechecks must not overwrite the archived Round 70 evidence.
+const output = resolve('reports/ui-verification/current');
 const expected = JSON.parse(await readFile('apps/web/public/experiments/latest.json', 'utf8'));
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch({ channel: 'msedge', headless: true });
@@ -46,7 +47,12 @@ try {
   checks.push('all_five_scenarios_both_versions_match_original_counts');
   await page.locator('.scenario-switch button').nth(2).click();
   await page.waitForTimeout(700); // bounded chart transition, not a background replay
-  const missed = page.locator('.flow-chart path[fill="#bf5b47"]').first();
+  const missedColor = await page.locator('.flow-legend span').filter({ hasText: '漏报 FN' }).locator('i').evaluate(node => {
+    const rgb = getComputedStyle(node).backgroundColor.match(/\d+/g)?.slice(0, 3).map(Number);
+    if (rgb?.length !== 3) throw new Error('Missing miss-color legend');
+    return `#${rgb.map(value => value.toString(16).padStart(2, '0')).join('')}`;
+  });
+  const missed = page.locator(`.flow-chart svg path[fill="${missedColor}"]`).first();
   await missed.click();
   assert.equal(await page.locator('.outcome-matrix button').nth(3).getAttribute('aria-pressed'), 'true');
   assert.match(await page.locator('.focus-explanation').innerText(), /漏报 FN/);
@@ -55,7 +61,10 @@ try {
   await page.locator('.version-lens > summary').click();
   await page.waitForTimeout(700);
   assert.equal(await page.locator('.version-lens svg').count(), 1);
-  if (!deployed) await page.screenshot({ path: resolve(output, '联动实验台-桌面.png'), fullPage: true });
+  if (!deployed) {
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({ path: resolve(output, '联动实验台-桌面.png'), fullPage: true });
+  }
   checks.push('expandable_version_chart_and_percentage_point_deltas');
   await page.locator('.tour-toggle').click();
   assert.equal(await page.locator('[role=dialog]').count(), 1);
@@ -90,7 +99,10 @@ try {
   await page.locator('.outcome-matrix button').nth(2).click();
   await page.waitForFunction(() => document.documentElement.scrollWidth <= window.innerWidth);
   assert.match(await page.locator('.focus-explanation').innerText(), /误报 FP/);
-  if (!deployed) await page.screenshot({ path: resolve(output, '联动实验台-窄屏.png'), fullPage: true });
+  if (!deployed) {
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({ path: resolve(output, '联动实验台-窄屏.png'), fullPage: true });
+  }
   checks.push('390px_no_overflow_keyboard_equivalent_controls_reduced_motion');
   await page.route('**/experiments/latest.json', route => route.fulfill({ status: 404, body: '' }));
   await page.getByTestId('load-experiment').click();
