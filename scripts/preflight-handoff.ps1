@@ -64,6 +64,7 @@ try {
     'docs/本地完成审计与外部门禁清单.md',
     'docs/UML图索引与一致性说明.md',
     'docs/UML-固定规则判定活动图.md',
+    '对抗材料/README.md',
     'docs/workflow/README.md',
     'docs/workflow/阶段验收与独立交接.md',
     'scripts/acceptance-local.ps1',
@@ -154,6 +155,7 @@ try {
   $markdownFiles = @(
     Get-Item -LiteralPath (Join-Path $repo 'README.md'), (Join-Path $repo 'AGENTS.md')
     Get-ChildItem -LiteralPath (Join-Path $repo 'docs') -Filter '*.md' -File -Recurse
+    Get-ChildItem -LiteralPath (Join-Path $repo '对抗材料') -Filter '*.md' -File -Recurse
   )
   $linkCount = 0
   $brokenLinks = New-Object System.Collections.Generic.List[string]
