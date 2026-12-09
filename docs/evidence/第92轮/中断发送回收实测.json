@@ -1,0 +1,31 @@
+{
+  "postgres": "18.1",
+  "maxConcurrency": 1,
+  "workerProcesses": 2,
+  "originalBefore": "SENDING",
+  "projectBlockedHttp": 429,
+  "originalAfter": "EXECUTION_UNKNOWN",
+  "recoveryAgeMs": 30098.587,
+  "migrationReappliedWithStrandedRow": true,
+  "originalReplayHttp": 202,
+  "newRequestHttp": 200,
+  "lateFinalizerState": "execution_unknown",
+  "upstreamReceipts": [
+    {
+      "method": "POST",
+      "path": "/v1/responses",
+      "clientId": "interrupted"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/responses",
+      "clientId": "replacement"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/responses",
+      "clientId": "late"
+    }
+  ],
+  "realUpstream": false
+}

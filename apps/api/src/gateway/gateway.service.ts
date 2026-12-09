@@ -298,10 +298,11 @@ export class GatewayService {
     return this.dataSource.transaction(async (manager) => {
       const request = await manager.findOneBy(GatewayRequestEntity, { id });
       if (!request) throw coded(HttpStatus.SERVICE_UNAVAILABLE, 'AUTHORITY_UNAVAILABLE', 'Authoritative request state is unavailable');
+      if (request.state !== 'SENDING') return request;
       assertGatewayTransition(request.state, state);
       const update = await manager.createQueryBuilder().update(GatewayRequestEntity)
         .set({ ...values, state }).where('id = :id AND state = :expected', { id, expected: 'SENDING' }).execute();
-      if (update.affected !== 1) throw coded(HttpStatus.SERVICE_UNAVAILABLE, 'AUTHORITY_UNAVAILABLE', 'Gateway state changed concurrently');
+      if (update.affected !== 1) return manager.findOneByOrFail(GatewayRequestEntity, { id });
       await manager.save(this.transition(manager, request, 'SENDING', state, 3, { error_code: values.errorCode ?? null }));
       if (state === 'EXECUTION_UNKNOWN') {
         await this.automation.scheduleUnknown(manager, request, values.upstreamResponseId ?? null, source);

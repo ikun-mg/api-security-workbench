@@ -7,7 +7,10 @@
 ```mermaid
 flowchart TD
   A([Worker 周期开始]) --> B[写节点心跳]
-  B --> C[事务内 SKIP LOCKED 领取到期任务]
+  B --> B1{到发送回收检查时间?}
+  B1 -- 是 --> B2[锁定过期 SENDING 并原子记录执行未知和人工核对任务]
+  B2 --> C[事务内 SKIP LOCKED 领取到期任务]
+  B1 -- 否 --> C
   C --> D{领取成功?}
   D -- 否 --> Z([等待下一周期])
   D -- 是 --> E[记录 worker、租约和 attempt]

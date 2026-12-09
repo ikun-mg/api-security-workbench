@@ -16,12 +16,14 @@ const LEASE_MS = 2_000;
 const RETRY_MS = 500;
 const FAILURE_THRESHOLD = 2;
 const FIXED_RULE_MANUAL_RECOVERY_REASON = 'ONLINE_FIXED_RULE_CONFIRMED';
+const SENDING_SWEEP_INTERVAL_MS = 2_000;
 
 @Injectable()
 export class AutomationService implements OnModuleInit, OnModuleDestroy {
   private timer?: NodeJS.Timeout;
   private busy = false;
   private authorityFailures = 0;
+  private nextSendingSweep = 0;
   constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
 
   onModuleInit(): void {
@@ -43,14 +45,20 @@ export class AutomationService implements OnModuleInit, OnModuleDestroy {
     manager: EntityManager, request: GatewayRequestEntity, trustedResponseId: string | null,
     source?: { kind: 'OPENAI_RESPONSES'; credentialId: string },
   ): Promise<void> {
+    const payload = trustedResponseId
+      ? { upstream_response_id: trustedResponseId,
+        ...(source ? { upstream_kind: source.kind, credential_id: source.credentialId } : { upstream_kind: 'HARNESS' }) }
+      : { reason: 'TRUSTED_RESPONSE_ID_MISSING', upstream_kind: source?.kind ?? 'HARNESS' };
+    await this.queueUnknown(manager, request, trustedResponseId, payload);
+  }
+
+  private async queueUnknown(manager: EntityManager, request: Pick<GatewayRequestEntity, 'projectId' | 'id'>,
+    trustedResponseId: string | null, payload: Record<string, string | undefined>): Promise<void> {
     await manager.save(manager.create(AutomationTaskEntity, {
       id: randomUUID(), projectId: request.projectId, gatewayRequestId: request.id,
       type: 'RECONCILE_CALL', status: trustedResponseId ? 'PENDING' : 'MANUAL_REQUIRED',
       ruleId: trustedResponseId ? 'AUT-003' : 'AUT-007', operationKey: `reconcile:${request.id}`,
-      payload: trustedResponseId
-        ? { upstream_response_id: trustedResponseId,
-          ...(source ? { upstream_kind: source.kind, credential_id: source.credentialId } : { upstream_kind: 'HARNESS' }) }
-        : { reason: 'TRUSTED_RESPONSE_ID_MISSING', upstream_kind: source?.kind ?? 'HARNESS' },
+      payload,
       attemptCount: 0, maxAttempts: 3, availableAt: new Date(), expiresAt: new Date(Date.now() + 10 * 60_000), leaseOwner: null,
       leaseExpiresAt: null, currentAttemptId: null,
       lastErrorCode: trustedResponseId ? null : 'TRUSTED_RESPONSE_ID_MISSING',
@@ -58,8 +66,13 @@ export class AutomationService implements OnModuleInit, OnModuleDestroy {
   }
 
   async runOne(): Promise<boolean> {
+    let recovered = 0;
+    if (performance.now() >= this.nextSendingSweep) {
+      this.nextSendingSweep = performance.now() + SENDING_SWEEP_INTERVAL_MS;
+      recovered = await this.recoverExpiredSends();
+    }
     const claimed = await this.claim();
-    if (!claimed) return false;
+    if (!claimed) return recovered > 0;
     try {
       if (claimed.task.type === 'RECONCILE_CALL') await this.reconcile(claimed.task, claimed.attemptId);
       else if (claimed.task.type === 'PROBE_UPSTREAM') await this.probe(claimed.task, claimed.attemptId);
@@ -70,6 +83,31 @@ export class AutomationService implements OnModuleInit, OnModuleDestroy {
       await this.failAttempt(claimed.task.id, claimed.attemptId, 'AUTOMATION_ATTEMPT_FAILED');
     }
     return true;
+  }
+
+  private async recoverExpiredSends(): Promise<number> {
+    return this.dataSource.transaction(async manager => {
+      const rows = await manager.query<Array<{ id: string; projectId: string }>>(`
+        WITH expired AS (
+          SELECT id FROM gateway_requests
+          WHERE state='SENDING' AND created_at <= statement_timestamp() - interval '30 seconds'
+          ORDER BY created_at,id LIMIT 16 FOR UPDATE SKIP LOCKED
+        ), recovered AS (
+          UPDATE gateway_requests r SET state='EXECUTION_UNKNOWN', error_code='SENDING_DEADLINE_EXCEEDED',
+            updated_at=clock_timestamp() FROM expired WHERE r.id=expired.id AND r.state='SENDING'
+          RETURNING r.id,r.project_id
+        ) SELECT id,project_id AS "projectId" FROM recovered`);
+      for (const request of rows) {
+        await manager.insert(CallTransitionEntity, {
+          id: randomUUID(), gatewayRequestId: request.id, projectId: request.projectId,
+          fromState: 'SENDING', toState: 'EXECUTION_UNKNOWN', operationId: `${request.id}:3:EXECUTION_UNKNOWN`,
+          metadata: { error_code: 'SENDING_DEADLINE_EXCEEDED' },
+        });
+        // No response ID or credential binding was committed by the interrupted sender.
+        await this.queueUnknown(manager, request, null, { reason: 'TRUSTED_RESPONSE_ID_MISSING', upstream_kind: 'UNRECORDED' });
+      }
+      return rows.length;
+    });
   }
 
   private async tick(): Promise<void> {

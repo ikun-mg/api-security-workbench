@@ -109,12 +109,13 @@ try {
   database = source;
   await database.initialize();
   const migrations = await database.runMigrations();
-  check('all 17 migrations applied in disposable PostgreSQL', migrations.length === 17);
+  const banMigration = migrations.findIndex(migration => migration.name === 'ProjectApiBans1761300000000');
+  check('all registered migrations including the API ban migration applied', banMigration >= 0 && migrations.length === database.migrations.length);
   check('project_api_bans table exists', (await database.query("SELECT to_regclass('project_api_bans') AS table_name"))[0].table_name === 'project_api_bans');
-  await database.undoLastMigration();
+  for (let i = migrations.length - 1; i >= banMigration; i--) await database.undoLastMigration();
   check('last migration down removes only the new table', (await database.query("SELECT to_regclass('project_api_bans') AS table_name"))[0].table_name === null);
   const reapplied = await database.runMigrations();
-  check('last migration up reapplies once', reapplied.length === 1);
+  check('ban migration and its successors reapplied in order', reapplied.map(m => m.name).join() === migrations.slice(banMigration).map(m => m.name).join());
 
   const entities = await import('../apps/api/dist/access/access.entities.js');
   const { encryptValue, hashPassword, issueOpaqueToken, tokenDigest } = await import('../apps/api/dist/security/secrets.js');
@@ -270,7 +271,7 @@ try {
   mkdirSync(path.dirname(output), { recursive: true });
   writeFileSync(output, JSON.stringify({ schema_version: 1, run_id: runId, git_commit: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(),
     result: 'passed', environment: 'DISPOSABLE_POSTGRESQL_18_1 + TWO_LOCAL_API_PROCESSES + LOCAL_HARNESS',
-    checks, migration_count: 17, ban_rows: rows.length, gateway_requests_A: projectARequests[0].count,
+    checks, migration_count: migrations.length, ban_rows: rows.length, gateway_requests_A: projectARequests[0].count,
     gateway_requests_B: projectBRequests[0].count, project_A_ban_denial_audits: deniedAudits[0].count,
     audit_chain_valid: chain[0].valid, main_compose_touched: false, real_upstream_used: false,
   }, null, 2) + '\n', { flag: 'wx' });
