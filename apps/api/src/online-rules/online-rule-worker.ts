@@ -8,7 +8,7 @@ import { projectOnlineWindow, type OnlineWindowSourceRow } from './online-rule-w
 import { FIXED_ONLINE_RULE_VERSION } from './online-fixed-rule.js';
 
 interface PendingWindow { id: string; project_id: string; policy_version_id: string; window_start: Date; source_hash?: string | null; status?: string; summary?: Record<string, unknown> }
-interface PublishedWindow extends PendingWindow { source_hash: string | null }
+interface PublishedWindow extends PendingWindow { source_hash: string | null; quality_codes: string[] }
 interface PendingActionCandidate { project_id: string; policy_version_id: string; previous_window_start: Date }
 interface GapAnchorPair { older_window_id: string; newer_window_id: string; project_id: string;
   policy_version_id: string; rule_version: string; older_window_start: Date; newer_window_start: Date }
@@ -54,7 +54,8 @@ export class OnlineRuleWorker implements OnModuleInit, OnModuleDestroy {
       }
 
       const pending = await manager.query<PendingWindow[]>(`SELECT id, project_id, policy_version_id, window_start
-        FROM online_rule_windows WHERE status = 'OPEN'
+        FROM online_rule_windows WHERE status IN ('OPEN','LATE_REVISION')
+          AND NOT (quality_codes ? 'PRE_DENIAL_CAPTURE_UNVERIFIED')
           AND window_start + interval '3 minutes' <= clock_timestamp()
         ORDER BY window_start, id
         FOR UPDATE SKIP LOCKED LIMIT 1`);
@@ -65,7 +66,7 @@ export class OnlineRuleWorker implements OnModuleInit, OnModuleDestroy {
       const updated = await manager.query<unknown>(`UPDATE online_rule_windows
         SET status = $2, summary = $3::jsonb, quality_codes = $4::jsonb,
           source_hash = $5, assessed_at = clock_timestamp()
-        WHERE id = $1 AND status = 'OPEN' RETURNING id`, [window.id, projection.status,
+        WHERE id = $1 AND status IN ('OPEN','LATE_REVISION') RETURNING id`, [window.id, projection.status,
         JSON.stringify(projection.summary), JSON.stringify(projection.qualityCodes), projection.sourceHash]);
       // TypeORM returns PostgreSQL UPDATE rows as [rows, affected], unlike SELECT.
       const returnedRows = Array.isArray(updated) && Array.isArray(updated[0]) ? updated[0] : updated;
@@ -146,8 +147,8 @@ export class OnlineRuleWorker implements OnModuleInit, OnModuleDestroy {
           AND previous.rule_version=current.rule_version
           AND previous.window_start=current.window_start-interval '1 minute'
         WHERE current.project_id=$1 AND current.rule_version='online-observer-v0'
-          AND current.status IN ('COMPLETE','INSUFFICIENT_EVIDENCE')
-          AND previous.status IN ('COMPLETE','INSUFFICIENT_EVIDENCE')
+          AND current.status='COMPLETE'
+          AND previous.status='COMPLETE'
           AND current.summary #>> '{fixed_rule,version}'=$2
           AND previous.summary #>> '{fixed_rule,version}'=$2
           AND current.summary #>> '{fixed_rule,status}'='OBSERVATION_MATCH'
@@ -190,7 +191,7 @@ export class OnlineRuleWorker implements OnModuleInit, OnModuleDestroy {
       const pair = await manager.query<PendingWindow[]>(`SELECT id,project_id,policy_version_id,window_start,
           status,summary,source_hash FROM online_rule_windows
         WHERE project_id=$1 AND policy_version_id=$2 AND rule_version='online-observer-v0'
-          AND status IN ('COMPLETE','INSUFFICIENT_EVIDENCE') AND window_start IN ($3,$4)
+          AND status='COMPLETE' AND window_start IN ($3,$4)
         ORDER BY window_start,id FOR UPDATE`, [projectId, policyVersionId, previousStart, currentCandidate.window_start]);
       const previous = pair.find(row => new Date(row.window_start).getTime() === previousStart.getTime());
       const current = pair.find(row => new Date(row.window_start).getTime() === new Date(currentCandidate.window_start).getTime());
@@ -208,6 +209,7 @@ export class OnlineRuleWorker implements OnModuleInit, OnModuleDestroy {
           last_verified_at=clock_timestamp() WHERE id = ANY($1::uuid[])`, [stale]);
         continue;
       }
+      if (previousProjection.status !== 'COMPLETE' || currentProjection.status !== 'COMPLETE') continue;
       const previousRule = previousProjection.summary.fixed_rule as { version?: string; status?: string } | undefined;
       const currentRule = currentProjection.summary.fixed_rule as { version?: string; status?: string } | undefined;
       if (previousRule?.version !== FIXED_ONLINE_RULE_VERSION || previousRule.status !== 'OBSERVATION_MATCH' ||
@@ -256,7 +258,7 @@ export class OnlineRuleWorker implements OnModuleInit, OnModuleDestroy {
     if (getEnvironment().onlineRuleMode !== 'observe') return false;
     return this.dataSource.transaction(async (manager) => {
       const pending = await manager.query<PublishedWindow[]>(`SELECT id, project_id, policy_version_id,
-          window_start, source_hash FROM online_rule_windows
+          window_start, source_hash, status, quality_codes FROM online_rule_windows
         WHERE status IN ('COMPLETE','INSUFFICIENT_EVIDENCE') AND assessed_at IS NOT NULL
           AND (last_verified_at IS NULL OR last_verified_at <= clock_timestamp() - interval '15 seconds')
         ORDER BY last_verified_at ASC NULLS FIRST, assessed_at, id
@@ -264,7 +266,8 @@ export class OnlineRuleWorker implements OnModuleInit, OnModuleDestroy {
       const window = pending[0];
       if (!window) return false;
       const current = projectOnlineWindow(await this.sourceRows(manager, window));
-      if (!window.source_hash || current.sourceHash !== window.source_hash) {
+      if (!window.source_hash || current.sourceHash !== window.source_hash || current.status !== window.status ||
+          JSON.stringify(current.qualityCodes) !== JSON.stringify(window.quality_codes)) {
         await manager.query(`UPDATE online_rule_windows SET status='LATE_REVISION',
           quality_codes = CASE WHEN quality_codes ? 'LATE_OUTCOME' THEN quality_codes
             ELSE quality_codes || '["LATE_OUTCOME"]'::jsonb END,

@@ -27,14 +27,15 @@ describe('online observer window projection', () => {
       decision: 'INSUFFICIENT_EVIDENCE' });
   });
 
-  it('keeps the overall window incomplete while allowing an independent complete failure/replay signal', () => {
+  it('closes a confirmed-failure window without inventing token usage', () => {
     const failures = Array.from({ length: 10 }, (_, index) => admitted(`failed-${index}`, 'CONFIRMED_NOT_EXECUTED', null));
+    expect(projectOnlineWindow([admitted('ok', 'EXECUTION_CONFIRMED', 7), ...failures]).summary.known_average_total_tokens).toBe(7);
     const replays = [0, 1].map((index) => ({ ...admitted(`replay-${index}`), id: `replay-event-${index}`,
       kind: 'IDEMPOTENCY_REPLAY' as const, gateway_request_id: `request-failed-${index}`, gateway_inflight: null }));
     const result = projectOnlineWindow([...failures, ...replays]);
-    expect(result.status).toBe('INSUFFICIENT_EVIDENCE');
-    expect(result.qualityCodes).toContain('MISSING_USAGE');
-    expect(result.summary).toMatchObject({ decision: 'INSUFFICIENT_EVIDENCE', fixed_rule: {
+    expect(result.status).toBe('COMPLETE');
+    expect(result.qualityCodes).toEqual([]);
+    expect(result.summary).toMatchObject({ decision: 'OBSERVATION_ONLY', known_average_total_tokens: null, fixed_rule: {
       version: 'fixed-online-v1', status: 'OBSERVATION_MATCH', confirmed_failure_ratio: 1,
     } });
   });

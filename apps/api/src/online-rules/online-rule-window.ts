@@ -46,9 +46,9 @@ export function projectOnlineWindow(rows: OnlineWindowSourceRow[]): OnlineWindow
       } else if (!qualityCodes.includes('MISSING_USAGE')) qualityCodes.push('MISSING_USAGE');
     } else if (row.state === 'CONFIRMED_NOT_EXECUTED') {
       notExecutedCount++;
-      if (!qualityCodes.includes('MISSING_USAGE')) qualityCodes.push('MISSING_USAGE');
     } else {
       unknownCount++;
+      if (!qualityCodes.includes('MISSING_USAGE')) qualityCodes.push('MISSING_USAGE');
       if (!qualityCodes.includes('UNKNOWN_OUTCOME')) qualityCodes.push('UNKNOWN_OUTCOME');
     }
     if (row.gateway_inflight === null || !Number.isSafeInteger(row.gateway_inflight) || row.gateway_inflight < 1) {
@@ -71,7 +71,7 @@ export function projectOnlineWindow(rows: OnlineWindowSourceRow[]): OnlineWindow
     confirmed_count: confirmedCount,
     confirmed_not_executed_count: notExecutedCount,
     unknown_or_unfinished_count: unknownCount,
-    known_average_total_tokens: complete ? knownTotalTokens / admitted.length : null,
+    known_average_total_tokens: complete && knownUsageCount > 0 ? knownTotalTokens / knownUsageCount : null,
     confirmed_failure_ratio: unknownCount === 0 && admitted.length > 0 ? notExecutedCount / admitted.length : null,
     fixed_rule: fixedRule,
     limitations: ['REPLAY_NOT_ALL_RETRIES', 'INFLIGHT_NOT_UPSTREAM_CONCURRENCY', 'BATCH_AUTH_UNAVAILABLE'],
