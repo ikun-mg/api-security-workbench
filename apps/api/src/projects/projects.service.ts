@@ -1,7 +1,7 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { randomUUID } from 'node:crypto';
-import { DataSource, EntityManager, Repository } from 'typeorm';
+import { DataSource, EntityManager, IsNull, Repository } from 'typeorm';
 import {
   AuditEventEntity,
   MembershipEntity,
@@ -341,6 +341,9 @@ export class ProjectsService {
     }
     const encrypted = encryptValue(input.api_key, getEnvironment().credentialMasterKey);
     return this.dataSource.transaction(async (manager) => {
+      await manager.findOneOrFail(ProjectEntity, {
+        where: { id: projectId, status: 'ACTIVE' }, lock: { mode: 'pessimistic_write' },
+      });
       let service = await manager.findOneBy(UpstreamServiceEntity, { projectId, kind: input.kind });
       service ??= manager.create(UpstreamServiceEntity, { id: randomUUID(), projectId, kind: input.kind });
       Object.assign(service, {
@@ -352,7 +355,7 @@ export class ProjectsService {
       await manager.save(service);
       await manager.update(
         UpstreamCredentialEntity,
-        { projectId, upstreamServiceId: service.id, supersededAt: null },
+        { projectId, upstreamServiceId: service.id, supersededAt: IsNull() },
         { supersededAt: new Date() },
       );
       await manager.save(
@@ -382,7 +385,10 @@ export class ProjectsService {
     await this.requireProjectSecurityReader(context, projectId);
     const upstream = await this.upstreams.findOneBy({ projectId, kind: 'OPENAI_RESPONSES' });
     if (!upstream) throw new NotFoundException('Resource not found');
-    return publicUpstream(upstream);
+    const configured = await this.credentials.countBy({
+      projectId, upstreamServiceId: upstream.id, supersededAt: IsNull(),
+    });
+    return publicUpstream(upstream, configured === 1);
   }
 
   async probeUpstream(context: AuthContext, projectId: string, requestId: string) {
@@ -613,7 +619,7 @@ function publicPolicy(policy: PolicyVersionEntity) {
   };
 }
 
-function publicUpstream(upstream: UpstreamServiceEntity) {
+function publicUpstream(upstream: UpstreamServiceEntity, configured: boolean) {
   return {
     id: upstream.id,
     project_id: upstream.projectId,
@@ -621,7 +627,7 @@ function publicUpstream(upstream: UpstreamServiceEntity) {
     base_url: upstream.baseUrl,
     allowed_model: upstream.allowedModel,
     status: upstream.status,
-    credential_configured: true,
+    credential_configured: configured,
     updated_at: upstream.updatedAt,
   };
 }

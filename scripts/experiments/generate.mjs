@@ -18,7 +18,9 @@ export function generateDataset(seed, { repeats = 8, trainWindows = 48, testWind
       const start = Math.floor(between(6, 15)), duration = Math.floor(between(17, 28));
       const intensity = between(1.8, 3.5), batchContext = random() < .5;
       const growthIsGradual = random() < .65;
-      parameters.push({ stream_id: streamId, scenario, base, tokenBase, start, duration, intensity, batchContext, growthIsGradual });
+      // Benign demand and payload size can rise together or move independently.
+      const demandDrift = between(.15, 2.4), payloadDrift = between(-.25, 1.6);
+      parameters.push({ stream_id: streamId, scenario, base, tokenBase, start, duration, intensity, batchContext, growthIsGradual, demandDrift, payloadDrift });
       for (let offset = 0; offset < trainWindows + testWindows; offset++) {
         const phase = offset < trainWindows ? 'train' : 'test';
         const t = offset - trainWindows;
@@ -27,7 +29,9 @@ export function generateDataset(seed, { repeats = 8, trainWindows = 48, testWind
         const signals = { request_count: Math.round(base + between(-2, 2)), concurrency: Math.max(1, Math.round(base / 10 + between(-.5, .5))), avg_tokens: Math.round(tokenBase + between(-10, 10)), failure_ratio: between(0, .03), retry_ratio: between(0, .025), authorized: true, model_allowed: true, batch_authorized: false };
         if (scenario === 'normal' && phase === 'test') {
           // Benign drift: growth shape itself is not an anomaly label.
-          const drift = 1 + .35 * Math.max(0, t) / testWindows;
+          const elapsed = Math.max(0, t) / testWindows;
+          const drift = 1 + demandDrift * elapsed;
+          signals.avg_tokens = Math.round(signals.avg_tokens * (1 + payloadDrift * elapsed));
           signals.request_count = Math.round(signals.request_count * drift);
         }
         if (active && scenario === 'rule_violation') {
@@ -39,7 +43,7 @@ export function generateDataset(seed, { repeats = 8, trainWindows = 48, testWind
         }
         if (active && scenario === 'slow_growth') {
           const factor = 1 + (growthIsGradual ? progress : 1) * intensity;
-          signals.request_count = Math.min(95, Math.round(base * factor));
+          signals.request_count = Math.round(base * factor);
           signals.avg_tokens = Math.round(tokenBase * (1 + progress * intensity * .7));
         }
         if (active && scenario === 'retry_outage') {
