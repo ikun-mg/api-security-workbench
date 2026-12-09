@@ -218,7 +218,7 @@ async function removeMember(member: Member): Promise<void> {
   await perform(async () => {
     await api(`${base.value}/members/${member.user_id}`, { method: 'DELETE' });
     emit('identity-changed');
-  }, { message: '成员已移除' });
+  }, { reauth: true, message: '成员已移除' });
 }
 
 async function transferOwner(): Promise<void> {
