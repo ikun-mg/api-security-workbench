@@ -46,7 +46,7 @@ function harness(rate: number, concurrency: number) {
         async save(value: unknown) {
           if (value instanceof GatewayRequestEntity) rows.push(value);
           if (value instanceof IdempotencyRecordEntity) bindings.push(value);
-          if (value instanceof AuditEventEntity) deniedAudits.push(value);
+          if (value instanceof AuditEventEntity && value.outcome === 'DENIED') deniedAudits.push(value);
           return value;
         },
         createQueryBuilder() {
