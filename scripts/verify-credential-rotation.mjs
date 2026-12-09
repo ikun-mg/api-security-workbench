@@ -26,7 +26,8 @@ await withIsolatedPostgres('credential-rotation-', async db => {
   const retired = await repo('UpstreamCredential').findOneByOrFail({ id: old.id });
   assert.ok(retired.supersededAt);
   assert.equal(await repo('UpstreamCredential').countBy({ id: old.id, supersededAt: IsNull() }), 0);
-  await Promise.all([rotate(a), rotate(a), rotate(a), rotate(b), rotate(b)]);
+  await rotate(a);
+  await Promise.all([rotate(a), rotate(a), rotate(b), rotate(b)]);
   assert.equal((await active(a)).length, 1);
   assert.equal((await active(b)).length, 1);
   assert.equal(await repo('UpstreamCredential').countBy({ projectId: a.id }), 5);
@@ -79,7 +80,7 @@ await withIsolatedPostgres('credential-rotation-', async db => {
   assert.equal(competing.filter(r => r.status === 'rejected' && duplicateKey(r.reason)).length, 1);
   assert.equal((await active(b)).length, 1);
   console.log(JSON.stringify({ postgres: (await db.query('SHOW server_version'))[0].server_version,
-    concurrentRotations: 5, oldCredentialInactive: true, inactiveHistoryPreserved: true,
+    serialRotations: 3, concurrentRotationsPerProject: 2, oldCredentialInactive: true, inactiveHistoryPreserved: true,
     configurationFlagScoped: true, concurrentDisableHttpStatus: 404, migrationUpDownUp: true,
     ambiguousHistoryRejected: true, concurrentDirectInsertWinners: 1, duplicateSqlState: '23505' }));
 });

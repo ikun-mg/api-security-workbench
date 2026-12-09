@@ -10,6 +10,21 @@ import {
 } from '../access/access.entities.js';
 import type { AuthContext } from '../auth/auth.context.js';
 
+const HARNESS_RECEIPT = /^hresp_[A-Za-z0-9_-]+$/;
+const PROVIDER_RECEIPT = /^resp_[A-Za-z0-9_-]{1,128}$/;
+type ReceiptSource = 'SIMULATED_HARNESS' | 'PROVIDER_RESPONSE_ID' | 'MISSING';
+
+function receiptSource(id: string | null): ReceiptSource {
+  if (id && HARNESS_RECEIPT.test(id)) return 'SIMULATED_HARNESS';
+  if (id && PROVIDER_RECEIPT.test(id)) return 'PROVIDER_RESPONSE_ID';
+  return 'MISSING';
+}
+
+function summarizeSources(sources: ReceiptSource[]) {
+  const known = new Set(sources.filter(source => source !== 'MISSING'));
+  return known.size > 1 ? 'MIXED' : known.values().next().value ?? 'MISSING';
+}
+
 @Injectable()
 export class ObservabilityService {
   constructor(
@@ -27,18 +42,23 @@ export class ObservabilityService {
 
   async overview(context: AuthContext, projectId: string, requestId: string) {
     const { project } = await this.authorize(context, projectId, requestId, false);
-    const [calls, unknown, denied, tasks, manual, channel, nodes] = await Promise.all([
+    const [calls, unknown, denied, tasks, manual, channel, nodes, sources] = await Promise.all([
       this.requests.countBy({ projectId }), this.requests.countBy({ projectId, state: 'EXECUTION_UNKNOWN' }),
       this.audit.countBy({ projectId, outcome: 'DENIED' }), this.automationTasks.countBy({ projectId }),
       this.automationTasks.countBy({ projectId, status: 'MANUAL_REQUIRED' }),
       this.channels.findOneBy({ projectId }), this.nodeRows(),
+      this.requests.query<Array<{ source: ReceiptSource }>>(`SELECT DISTINCT CASE
+        WHEN upstream_response_id ~ $2 THEN 'SIMULATED_HARNESS'
+        WHEN upstream_response_id ~ $3 THEN 'PROVIDER_RESPONSE_ID'
+        ELSE 'MISSING' END AS source FROM gateway_requests WHERE project_id=$1`,
+      [projectId, HARNESS_RECEIPT.source, PROVIDER_RECEIPT.source]),
     ]);
     return {
       project: { id: project.id, name: project.name, status: project.status },
       counts: { calls, execution_unknown: unknown, denied_events: denied, automation_tasks: tasks, manual_required: manual },
       channel: { status: channel?.status ?? 'ACTIVE', consecutive_failures: channel?.consecutiveFailures ?? 0, probe_attempts: channel?.probeAttempts ?? 0 },
       nodes, updated_at: new Date().toISOString(),
-      data_scope: { authority: 'REAL_POSTGRESQL', upstream: 'SIMULATED_HARNESS', missing: ['physical_node_evidence', 'real_upstream_evidence'] },
+      data_scope: { authority: 'REAL_POSTGRESQL', upstream: summarizeSources(sources.map(row => row.source)), missing: ['physical_node_evidence', 'real_upstream_evidence'] },
     };
   }
 
@@ -68,7 +88,7 @@ export class ObservabilityService {
       tasks: tasks.map(task => publicTask(task, attempts.filter(attempt => attempt.taskId === task.id), dispositions.find(item => item.taskId === task.id))),
       audit_events: audits.map(publicAudit),
       restricted_sections: canReadTasks ? [] : ['automation_tasks'],
-      evidence_scope: { call_and_task: 'REAL_POSTGRESQL', upstream: request.upstreamResponseId?.startsWith('hresp_') ? 'SIMULATED_HARNESS' : 'MISSING' },
+      evidence_scope: { call_and_task: 'REAL_POSTGRESQL', upstream: receiptSource(request.upstreamResponseId) },
       updated_at: new Date().toISOString(),
     };
   }
@@ -103,7 +123,7 @@ export class ObservabilityService {
     const generatedAt = new Date().toISOString();
     let body: string; let extension: 'json' | 'csv'; let contentType: string;
     if (format === 'json') {
-      body = JSON.stringify({ schema_version: 1, generated_at: generatedAt, source: 'REAL_POSTGRESQL', upstream_source: 'SIMULATED_HARNESS', project: { id: project.id, name: project.name, status: project.status }, calls: calls.map(publicCall), tasks: tasks.map(task => publicTask(task, [], dispositions.find(item => item.taskId === task.id))), audit_events: audits.map(publicAudit), nodes }, null, 2);
+      body = JSON.stringify({ schema_version: 1, generated_at: generatedAt, source: 'REAL_POSTGRESQL', upstream_source: summarizeSources(calls.map(call => receiptSource(call.upstreamResponseId))), project: { id: project.id, name: project.name, status: project.status }, calls: calls.map(publicCall), tasks: tasks.map(task => publicTask(task, [], dispositions.find(item => item.taskId === task.id))), audit_events: audits.map(publicAudit), nodes }, null, 2);
       extension = 'json'; contentType = 'application/json; charset=utf-8';
     } else {
       const rows = [
