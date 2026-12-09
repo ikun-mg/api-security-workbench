@@ -20,6 +20,7 @@ await withIsolatedPostgres('call-evidence-', async db => {
   const service = new ObservabilityService(...['Project', 'Membership', 'GatewayRequest', 'CallTransition',
     'AutomationTask', 'AutomationAttempt', 'ChannelState', 'AuditEvent', 'NodeHeartbeat', 'ManualDisposition'].map(repo));
   const context = { user: owner };
+  const other = await repo('Project').save({ id: randomUUID(), name: 'Other', slug: 'other', createdBy: owner.id });
   const checkScope = async expected => {
     assert.equal((await service.overview(context, project.id, randomUUID())).data_scope.upstream, expected);
     const exported = await service.export(context, project.id, 'json', randomUUID());
@@ -34,11 +35,13 @@ await withIsolatedPostgres('call-evidence-', async db => {
     const audit = { actorUserId: owner.id, projectId: project.id, requestId: entry, resourceType: 'GATEWAY_REQUEST', action: 'GATEWAY_ADMITTED', outcome: 'SUCCESS', metadata: {} };
     const linked = await repo('AuditEvent').save({ ...audit, id: randomUUID(), resourceId: call.id });
     await repo('AuditEvent').save({ ...audit, id: randomUUID(), resourceId: randomUUID(), requestId: call.requestId });
+    await repo('AuditEvent').save({ ...audit, id: randomUUID(), projectId: other.id, resourceId: call.id });
     const detail = await service.callDetail(context, project.id, call.requestId, randomUUID());
     assert.deepEqual(detail.audit_events.map(row => row.id), [linked.id]);
     assert.equal(detail.audit_events[0].request_id, entry);
     assert.equal(detail.evidence_scope.upstream, expected);
     await checkScope(expected === 'SIMULATED_HARNESS' ? 'MIXED' : expected);
   }
+  assert.equal((await service.overview(context, other.id, randomUUID())).data_scope.upstream, 'MISSING');
   console.log('PostgreSQL receipt classification: detail, overview and exported rows agree');
 });
