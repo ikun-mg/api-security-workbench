@@ -1,0 +1,37 @@
+{
+  "postgres": "18.1",
+  "statuses": {
+    "noSession": 401,
+    "noRecentMfa": 403,
+    "owner": 404,
+    "outsider": 404,
+    "member": 404,
+    "auditor": 404,
+    "invalidEvidence": 400,
+    "fixedRuleRouteOnHold": 409,
+    "pendingReconciliation": 409,
+    "unknownHoldCause": 409,
+    "conflictingReplay": 409,
+    "alreadyActiveNewKey": 409,
+    "demotedReplay": 404,
+    "replayAfterNewHold": 201,
+    "otherModeOnHold": 409,
+    "ownerFixedRuleRelease": 201
+  },
+  "adminConcurrent": [
+    {
+      "http": 201,
+      "replay": false
+    },
+    {
+      "http": 201,
+      "replay": true
+    }
+  ],
+  "afterAdminRelease": "ACTIVE",
+  "otherProject": "MANUAL_HOLD",
+  "openAiActionRows": 1,
+  "successfulAudits": 1,
+  "deniedAudits": 5,
+  "upstreamAttempts": 0
+}

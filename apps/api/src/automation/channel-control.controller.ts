@@ -14,4 +14,10 @@ export class ChannelControlController {
     @Body() input: ResumeChannelDto) {
     return this.service.resume(request.auth!, projectId, input, request.requestId);
   }
+
+  @Post('resume-openai-hold')
+  resumeOpenAiHold(@Req() request: Request, @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Body() input: ResumeChannelDto) {
+    return this.service.resume(request.auth!, projectId, input, request.requestId, 'openai-hold');
+  }
 }

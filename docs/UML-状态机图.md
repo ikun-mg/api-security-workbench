@@ -61,6 +61,7 @@ stateDiagram-v2
 stateDiagram-v2
   [*] --> ACTIVE
   ACTIVE --> AUTO_PAUSED: 故障阈值 或 指定Harness双窗命中
+  ACTIVE --> MANUAL_HOLD: OpenAI 核对失败达到阈值
   ACTIVE --> DISABLED: 管理员停用
   AUTO_PAUSED --> PROBING: 有限探测
   AUTO_PAUSED --> ACTIVE: 人工重新认证与留痕（仅固定规则暂停）
@@ -71,9 +72,8 @@ stateDiagram-v2
   RECOVERING --> ACTIVE: 再次独立确认
   RECOVERING --> AUTO_PAUSED: 恢复期失败
   RECOVERING --> MANUAL_HOLD
-  MANUAL_HOLD --> AUTO_PAUSED: 人工授权
-  MANUAL_HOLD --> PROBING: 人工授权
+  MANUAL_HOLD --> ACTIVE: 故障来源匹配 系统管理员复验与审计
   DISABLED --> ACTIVE: 管理员复验
 ```
 
-固定规则暂停仅对显式白名单的本地受控 Harness 项目启用，专用暂停来源禁止自动探测/恢复，人工恢复需近期 MFA 复验、理由、证据引用和审计。普通 `AUTO_PAUSED` 仍按既有受限探测路径。图中其他目标转换的已实现程度以 `调用状态机.md`、`自动化状态机.md` 和需求追踪矩阵为准，尤其不得把尚未实现的 `MANUAL_HOLD` 解除画成已验证。
+固定规则暂停仅对显式白名单的本地受控 Harness 项目启用，专用暂停来源禁止自动探测/恢复，人工恢复需近期 MFA 复验、理由、证据引用和审计。普通 `AUTO_PAUSED` 仍按既有受限探测路径。OpenAI 核对故障导致的人工冻结仅由系统管理员解除，其他目标转换以自动化状态机和需求追踪矩阵为准。
