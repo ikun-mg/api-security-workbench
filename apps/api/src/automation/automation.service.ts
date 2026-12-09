@@ -262,8 +262,20 @@ export class AutomationService implements OnModuleInit, OnModuleDestroy {
     await response.body?.cancel();
     await this.dataSource.transaction(async (manager) => {
       const current = await this.owned(manager, task.id, attemptId);
-      const channel = await manager.findOneByOrFail(ChannelStateEntity, { projectId: task.projectId });
-      if (channel.status === 'PROBING') { channel.status = 'RECOVERING'; channel.lastReason = 'PROBE_SUCCEEDED'; await manager.save(channel); }
+      const channel = await manager.findOne(ChannelStateEntity, {
+        where: { projectId: task.projectId }, lock: { mode: 'pessimistic_write' },
+      });
+      if (channel?.lastReason === FIXED_RULE_MANUAL_RECOVERY_REASON) {
+        await this.markManual(manager, current, attemptId, 'MANUAL_RULE_RECOVERY_REQUIRED');
+        return;
+      }
+      if (channel?.status !== 'PROBING') {
+        await this.succeed(manager, current, attemptId);
+        return;
+      }
+      channel.status = 'RECOVERING';
+      channel.lastReason = 'PROBE_SUCCEEDED';
+      await manager.save(channel);
       await manager.createQueryBuilder().insert().into(AutomationTaskEntity).values({
         id: randomUUID(), projectId: task.projectId, gatewayRequestId: null, type: 'EVALUATE_RECOVERY', status: 'PENDING', ruleId: 'AUT-006',
         operationKey: `recover:${task.projectId}:${current.id}`, payload: {}, attemptCount: 0, maxAttempts: 1,
