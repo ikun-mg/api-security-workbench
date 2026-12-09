@@ -8,7 +8,10 @@
   ],
   "scripts": {
     "build": "npm run build --workspaces --if-present",
-    "test": "npm run test --workspaces --if-present && npm run test:experiments",
+    "test": "npm run test --workspaces --if-present && npm run test:experiments && npm run test:scripts",
+    "test:scripts": "node --test scripts/check-requirement-traceability.test.mjs scripts/isolated-compose-guards.test.mjs scripts/verification-output.test.mjs",
+    "pretest:pg": "npm run build --workspace @secure-gateway/api",
+    "test:pg": "node scripts/verify-session-writeback.mjs && node scripts/verify-repeat-channel-recovery.mjs && node scripts/verify-openai-hold-recovery.mjs && node scripts/verify-interrupted-send.mjs && node scripts/verify-credential-rotation.mjs && node scripts/verify-call-evidence.mjs && node scripts/verify-owner-guard.mjs && node scripts/verify-mfa-throttle.mjs && node scripts/verify-probe-pause-race.mjs && node scripts/verify-window-revision.mjs",
     "test:experiments": "node --test scripts/experiments/core.test.mjs scripts/experiments/temporal.test.mjs scripts/experiments/episode.test.mjs scripts/experiments/pipeline.test.mjs scripts/experiments/lifecycle.test.mjs scripts/experiments/optimization.test.mjs",
     "experiment:demo": "node scripts/experiments/run.mjs demo",
     "experiment:validate": "node scripts/experiments/run.mjs validate",
