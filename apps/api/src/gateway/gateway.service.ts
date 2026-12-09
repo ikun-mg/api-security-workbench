@@ -315,10 +315,10 @@ export class GatewayService {
   }
 
   private async auditCall(manager: EntityManager, request: GatewayRequestEntity, entryRequestId: string, action: 'ADMITTED' | 'IDEMPOTENCY_REPLAY') {
-    await manager.insert(AuditEventEntity, {
+    await manager.save(manager.create(AuditEventEntity, {
       id: randomUUID(), projectId: request.projectId, actorUserId: null, requestId: entryRequestId,
       action: 'GATEWAY_' + action, outcome: 'SUCCESS', resourceType: 'GATEWAY_REQUEST', resourceId: request.id, metadata: {},
-    });
+    }));
   }
 
   private transition(

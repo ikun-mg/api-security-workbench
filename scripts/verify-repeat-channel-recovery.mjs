@@ -109,6 +109,10 @@ async function verify(db) {
     assert.deepEqual(readiness.slice(beforeHealth), [503, 200, 200]);
     const normal = await call();
     assert.equal(normal.httpStatus, 200);
+    const restored = await m.findOneByOrFail(e.GatewayRequestEntity, { requestId: normal.payload.request_id });
+    const audit = await m.findOneByOrFail(e.AuditEventEntity, { projectId: project.id, resourceType: 'GATEWAY_REQUEST',
+      resourceId: restored.id, action: 'GATEWAY_ADMITTED' });
+    assert.notEqual(audit.requestId, restored.requestId);
     assert.equal(posts - beforePosts, 2);
     assert.equal(await worker.runOne(), false);
     cycles.push({ cycle, project: project.id, failuresAtPause: paused.consecutiveFailures, probeKey: probe.operationKey,
