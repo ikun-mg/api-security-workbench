@@ -1,0 +1,200 @@
+{
+  "opponent_commit": "668b6b374dae53576dff825b3d78a510f9c7080e",
+  "model_sha256": "7b7d67c8ca81954e138d1d996e1351d3153f63e00026495a1c89db6f34b6455b",
+  "training_sha256": "3d161fa4da102c1deacd785657fd17dc4b9452aad17b191f5869b3e7ced86971",
+  "approval_sha256": "303c7eabd64713a24e8358d01ac3f079c2763ab08cbabb6c2cca5d5f0afb5a14",
+  "predictions_sha256": "08eb4310ea145e291f5c4fed5f34d32c2a0574cbaddef28d504560cf7f0a2b5e",
+  "python": "3.13.12",
+  "cases": [
+    {
+      "case": "P2-CHAL-01",
+      "passed": true,
+      "observed": [
+        "WINDOW_10S_ALERT"
+      ],
+      "expected": [
+        "WINDOW_10S_ALERT"
+      ]
+    },
+    {
+      "case": "P2-CHAL-02",
+      "passed": true,
+      "observed": [
+        "WINDOW_60S_ALERT"
+      ],
+      "expected": [
+        "WINDOW_60S_ALERT"
+      ]
+    },
+    {
+      "case": "P2-CHAL-03",
+      "passed": true,
+      "observed": [
+        "WINDOW_10S_ALERT",
+        "WINDOW_60S_ALERT"
+      ],
+      "expected": [
+        "WINDOW_10S_ALERT",
+        "WINDOW_60S_ALERT"
+      ]
+    },
+    {
+      "case": "P2-CHAL-04-normal",
+      "passed": true,
+      "observed": [],
+      "expected": []
+    },
+    {
+      "case": "P2-CHAL-04-approved-short-fp",
+      "passed": true,
+      "observed": 0,
+      "expected": 0
+    },
+    {
+      "case": "P2-CHAL-04-approved-marker",
+      "passed": true,
+      "observed": true,
+      "expected": true
+    },
+    {
+      "case": "P2-CHAL-05-endpoint",
+      "passed": true,
+      "observed": [
+        "COLD_START",
+        "WINDOW_10S_WARMUP",
+        "WINDOW_60S_WARMUP"
+      ],
+      "expected": [
+        "COLD_START",
+        "WINDOW_10S_WARMUP",
+        "WINDOW_60S_WARMUP"
+      ]
+    },
+    {
+      "case": "P2-CHAL-05-project",
+      "passed": true,
+      "observed": [
+        "COLD_START",
+        "WINDOW_10S_WARMUP",
+        "WINDOW_60S_WARMUP"
+      ],
+      "expected": [
+        "COLD_START",
+        "WINDOW_10S_WARMUP",
+        "WINDOW_60S_WARMUP"
+      ]
+    },
+    {
+      "case": "P2-CHAL-06-cold",
+      "passed": true,
+      "observed": [
+        "COLD_START",
+        "WINDOW_10S_WARMUP",
+        "WINDOW_60S_WARMUP"
+      ],
+      "expected": [
+        "COLD_START",
+        "WINDOW_10S_WARMUP",
+        "WINDOW_60S_WARMUP"
+      ]
+    },
+    {
+      "case": "P2-CHAL-06-10s-boundary",
+      "passed": true,
+      "observed": [
+        "WINDOW_60S_WARMUP"
+      ],
+      "expected": [
+        "WINDOW_60S_WARMUP"
+      ]
+    },
+    {
+      "case": "P2-CHAL-06-duplicate",
+      "passed": true,
+      "observed": [
+        "DUPLICATE_DELIVERY"
+      ],
+      "expected": [
+        "DUPLICATE_DELIVERY"
+      ]
+    },
+    {
+      "case": "P2-CHAL-06-60s-ready",
+      "passed": true,
+      "observed": false,
+      "expected": false
+    },
+    {
+      "case": "P2-CHAL-06-late-arrival-clock",
+      "passed": true,
+      "observed": false,
+      "expected": false
+    },
+    {
+      "case": "P2-CHAL-06-restart",
+      "passed": true,
+      "observed": [
+        "COLD_START",
+        "WINDOW_10S_WARMUP",
+        "WINDOW_60S_WARMUP"
+      ],
+      "expected": [
+        "COLD_START",
+        "WINDOW_10S_WARMUP",
+        "WINDOW_60S_WARMUP"
+      ]
+    },
+    {
+      "case": "P2-HTTP-unauthorized",
+      "passed": true,
+      "observed": 401,
+      "expected": 401
+    },
+    {
+      "case": "P2-HTTP-cross-project",
+      "passed": true,
+      "observed": 403,
+      "expected": 403
+    },
+    {
+      "case": "P2-HTTP-dual",
+      "passed": true,
+      "observed": [
+        "WINDOW_10S_ALERT",
+        "WINDOW_60S_ALERT"
+      ],
+      "expected": [
+        "WINDOW_10S_ALERT",
+        "WINDOW_60S_ALERT"
+      ]
+    },
+    {
+      "case": "P2-HTTP-trace-status",
+      "passed": true,
+      "observed": 200,
+      "expected": 200
+    },
+    {
+      "case": "P2-HTTP-trace-parity",
+      "passed": true,
+      "observed": [
+        "ABOVE_FREQ_BASELINE",
+        "WINDOW_10S_ALERT",
+        "WINDOW_60S_ALERT"
+      ],
+      "expected": [
+        "ABOVE_FREQ_BASELINE",
+        "WINDOW_10S_ALERT",
+        "WINDOW_60S_ALERT"
+      ]
+    },
+    {
+      "case": "P2-HTTP-trace-isolation",
+      "passed": true,
+      "observed": 404,
+      "expected": 404
+    }
+  ],
+  "passed": 20,
+  "total": 20
+}

@@ -1,0 +1,132 @@
+
+> api-security-control-system@0.1.0 test
+> npm run test --workspaces --if-present && npm run test:experiments
+
+
+> @secure-gateway/api@0.1.0 test
+> vitest run src
+
+
+ RUN  v4.1.12 C:/Users/Lenovo/Documents/ChatGPT/网安实训中/apps/api
+
+
+ Test Files  25 passed (25)
+      Tests  120 passed (120)
+   Start at  10:49:25
+   Duration  16.07s (transform 7.04s, setup 1.16s, import 137.40s, tests 4.03s, environment 3ms)
+
+
+> @secure-gateway/harness@0.1.0 test
+> vitest run src
+
+
+ RUN  v4.1.12 C:/Users/Lenovo/Documents/ChatGPT/网安实训中/apps/harness
+
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  10:49:42
+   Duration  307ms (transform 76ms, setup 0ms, import 124ms, tests 3ms, environment 0ms)
+
+
+> @secure-gateway/web@0.1.0 test
+> vitest run
+
+
+ RUN  v4.1.12 C:/Users/Lenovo/Documents/ChatGPT/网安实训中/apps/web
+
+
+ Test Files  7 passed (7)
+      Tests  52 passed (52)
+   Start at  10:49:44
+   Duration  14.14s (transform 6.38s, setup 0ms, import 7.64s, tests 841ms, environment 85.97s)
+
+
+> api-security-control-system@0.1.0 test:experiments
+> node --test scripts/experiments/core.test.mjs scripts/experiments/temporal.test.mjs scripts/experiments/episode.test.mjs scripts/experiments/pipeline.test.mjs scripts/experiments/lifecycle.test.mjs scripts/experiments/optimization.test.mjs
+
+✔ observation schema blocks labels, scenario and nested leakage before state is touched (1.6235ms)
+✔ fixed rules enforce authorization/model gates from the first window in both phases and authorized batches (0.839ms)
+✔ fixed rules allow equality at every threshold and alert when any individual limit is exceeded (0.3296ms)
+✔ fixed rules expose missed gradual growth while all observations remain below configured limits (1.4938ms)
+✔ authorized legitimate batches do not bypass thresholds and their false positives remain visible in scoring (0.5024ms)
+✔ interleaved streams retain separate ordering and fixed thresholds never learn from prior traffic (0.4066ms)
+✔ only fixed rules are available and validated frozen configuration is copied at engine creation (0.4267ms)
+✔ event ordering, replay and train-after-test errors are explicit (0.346ms)
+✔ hand-counted confusion matrix, denominators, p95 and detection delay (0.4098ms)
+✔ training cannot improve test metrics and no-positive/no-alert denominators stay null (0.331ms)
+✔ scoring rejects missing, duplicate, extra and malformed label/prediction rows (0.5831ms)
+✔ multiple algorithms score independently against the same hidden labels (0.1813ms)
+✔ detection delay uses window offsets across missing windows and exposes its detected denominator (0.191ms)
+✔ streaming predictions for a fixed prefix are independent of future observations (0.3446ms)
+✔ fixed rules expose versioned configs while v3 and v4 preserve every hard and non-growth parameter (4.5916ms)
+✔ pure pressure is an observation, not an alert or an inflated alert score (0.3177ms)
+✔ pressure observations can accompany an independent retry/failure alert (0.1729ms)
+✔ a first growth alert fixes a finite episode and subsequent elevated windows use the hold reason (0.2384ms)
+✔ the first candidate anchor remains unchanged during confirmation and the episode (0.3063ms)
+✔ entry requires the current window itself, preventing two old spikes from alerting after recovery (0.2882ms)
+✔ hold stops on the first failed current ratio or absolute-gain condition (0.387ms)
+✔ the episode lasts exactly 12 windows including entry, then cannot auto-renew on a flat plateau (0.3998ms)
+✔ custom fixed TTLs retain inclusive boundaries and expiry cannot re-enter on the same window (0.2667ms)
+✔ growth recovery preserves independent retry confirmation and pressure observations (0.4721ms)
+✔ TTL expiry preserves concurrent retry confirmation and ongoing pressure observations (0.2916ms)
+✔ phase, gap and batch-context transitions clear episode and every soft counter (1.0001ms)
+✔ hard authorization, model, quota and upstream failure rules interrupt holds with unchanged decisions (0.8485ms)
+✔ healthy batch context never bypasses hard security rules or the unchanged retry combination (0.6081ms)
+✔ single spikes and one-signal growth cannot start or hold an episode (0.6342ms)
+✔ matching unmarked benign and malicious observations remain indistinguishable and expose the same alert tradeoff (0.6477ms)
+✔ episode anchors are independent across interleaved streams and cannot be mutated by callers (0.5657ms)
+✔ invalid, duplicate and label-bearing events cannot advance, end or contaminate an episode (0.2948ms)
+✔ hold configuration validation and policy copies prevent undeclared or mutable episode behavior (0.4571ms)
+✔ episode decisions remain causal and already-issued results do not depend on future observations (0.3524ms)
+✔ sealed run generates private truth after freeze but does not predict, publish, or reveal seed (467.8876ms)
+✔ fixed-v4 seal freezes v3/v4 and leaves the candidate holdout unevaluated (362.7398ms)
+✔ fixed-v4 sealed evaluation commits both versions before reveal and cannot be published or replayed (689.0101ms)
+✔ changed public dataset is rejected instead of evaluated (354.1935ms)
+✔ changed freeze configuration is rejected instead of silently accepted (349.7845ms)
+✔ changed frozen implementation snapshot is rejected (353.9162ms)
+✔ changed v1 snapshot is rejected before either version predicts (402.6201ms)
+✔ changed v2 comparison snapshot is rejected before baseline prediction (362.2938ms)
+✔ changed baseline configuration cannot be laundered into a fair comparison (362.1999ms)
+✔ reveal hash matches the exact report artifact and evaluation cannot be replayed (706.2558ms)
+✔ optimization candidates change only the two frozen soft growth ratios and remain one fixed-rule method (2.23ms)
+✔ new-seed validation mode is frozen to exactly v3 and the preselected moderate candidate (0.2138ms)
+✔ fixed-v4 comparison has exact version identity and only the two approved soft-ratio changes (0.2655ms)
+✔ Pareto frontier preserves real trade-offs and removes only strictly dominated candidates (0.2827ms)
+✔ Pareto frontier does not silently compare missing metrics (0.1428ms)
+✔ public Web projection exposes fixed-rule aggregates only and excludes private evaluation material (1.8942ms)
+✔ public Web projection refuses non-rule and sealed reports (0.5748ms)
+✔ generator is reproducible, varies seeds, and never sends labels or scenario IDs to engines (42.7431ms)
+✔ future windows and labels do not affect prior predictions (6.8613ms)
+✔ actual worker has no file permission for a private label or seed file (184.3974ms)
+✔ evaluation refuses paths outside its run root before reading arbitrary files (0.6652ms)
+✔ worker rejects leaked labels rather than silently consuming them (262.368ms)
+✔ archived v2 exactly reproduces its published development confusion counts (79.171ms)
+✔ capacity observations cannot be counted as detections by the unchanged scorer (0.4345ms)
+✔ version factory preserves the original hard-only rule and identifies v2 explicitly (2.3649ms)
+✔ hard authorization, models and all original thresholds retain their exact first-window semantics (1.1568ms)
+✔ moderate joint retry/failure requires the configured two windows at inclusive boundaries (1.1784ms)
+✔ low-N failure ratios cannot trigger the moderate rule, while original hard failures remain enforced (0.2018ms)
+✔ pressure uses the frozen hard rate limit fraction and three consecutive windows (0.3487ms)
+✔ joint growth needs both fixed buffers and two confirmations below every hard cap (0.2715ms)
+✔ growth ratio and absolute gain boundaries are independent, inclusive and hand-computable (0.5283ms)
+✔ a fixed two-thirds recent-window majority prevents one joint spike from creating repeated confirmations (0.367ms)
+✔ one-signal growth, small noise and mild healthy drift retain their normal decisions (0.8811ms)
+✔ healthy approved batches suppress only soft growth/pressure, while unmarked normal batches still expose false positives (0.5172ms)
+✔ retry and pressure counters reset on recovery rather than accumulating separated incidents (1.031ms)
+✔ hard rule hits clear soft state and remain the only reasons on those windows (0.2821ms)
+✔ phase transitions, missing offsets and approval context changes reset temporal state (0.267ms)
+✔ approved healthy traffic cannot contaminate later standard growth history (0.2285ms)
+✔ interleaved stream histories and run counters remain independent (0.1868ms)
+✔ invalid, labelled, replayed and reordered inputs are rejected before altering valid state (0.7524ms)
+✔ all temporal parameters are bounded, strictly checked and frozen without consuming labels (0.8833ms)
+✔ caller mutations cannot alter copied policy or already-observed rolling signals (0.4695ms)
+✔ same observed prefixes give identical decisions for different futures with bounded historical influence (6.6245ms)
+ℹ tests 77
+ℹ suites 0
+ℹ pass 77
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4570.5983

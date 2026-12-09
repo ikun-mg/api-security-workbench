@@ -1,0 +1,162 @@
+{
+  "source_commit": "7cec25e50aa106757226a213f4c824cf81b9942f",
+  "model_sha256": "7b7d67c8ca81954e138d1d996e1351d3153f63e00026495a1c89db6f34b6455b",
+  "approval_input_sha256": "8cb2fc5b811af16d58e4021975e43558807a8770e7be043e0e50135e9580ceb4",
+  "short_window_false_positives": 17,
+  "member_count": 18,
+  "predictions": [
+    {
+      "event_id": "approved-0",
+      "decision": "ALLOW",
+      "reason_codes": [
+        "WITHIN_BASELINE"
+      ]
+    },
+    {
+      "event_id": "approved-1",
+      "decision": "RATE_LIMIT",
+      "reason_codes": [
+        "WINDOW_10S_ALERT"
+      ]
+    },
+    {
+      "event_id": "approved-2",
+      "decision": "PAUSE",
+      "reason_codes": [
+        "WINDOW_10S_ALERT"
+      ]
+    },
+    {
+      "event_id": "approved-3",
+      "decision": "PAUSE",
+      "reason_codes": [
+        "ABOVE_FREQ_BASELINE",
+        "WINDOW_10S_ALERT"
+      ]
+    },
+    {
+      "event_id": "approved-4",
+      "decision": "PAUSE",
+      "reason_codes": [
+        "ABOVE_FREQ_BASELINE",
+        "WINDOW_10S_ALERT"
+      ]
+    },
+    {
+      "event_id": "approved-5",
+      "decision": "PAUSE",
+      "reason_codes": [
+        "ABOVE_FREQ_BASELINE",
+        "WINDOW_10S_ALERT"
+      ]
+    },
+    {
+      "event_id": "approved-6",
+      "decision": "PAUSE",
+      "reason_codes": [
+        "ABOVE_FREQ_BASELINE",
+        "WINDOW_10S_ALERT",
+        "WINDOW_60S_ALERT"
+      ]
+    },
+    {
+      "event_id": "approved-7",
+      "decision": "PAUSE",
+      "reason_codes": [
+        "ABOVE_FREQ_BASELINE",
+        "WINDOW_10S_ALERT",
+        "WINDOW_60S_ALERT"
+      ]
+    },
+    {
+      "event_id": "approved-8",
+      "decision": "PAUSE",
+      "reason_codes": [
+        "ABOVE_FREQ_BASELINE",
+        "WINDOW_10S_ALERT",
+        "WINDOW_60S_ALERT"
+      ]
+    },
+    {
+      "event_id": "approved-9",
+      "decision": "PAUSE",
+      "reason_codes": [
+        "ABOVE_FREQ_BASELINE",
+        "WINDOW_10S_ALERT",
+        "WINDOW_60S_ALERT"
+      ]
+    },
+    {
+      "event_id": "approved-10",
+      "decision": "PAUSE",
+      "reason_codes": [
+        "ABOVE_FREQ_BASELINE",
+        "WINDOW_10S_ALERT",
+        "WINDOW_60S_ALERT"
+      ]
+    },
+    {
+      "event_id": "approved-11",
+      "decision": "PAUSE",
+      "reason_codes": [
+        "ABOVE_FREQ_BASELINE",
+        "WINDOW_10S_ALERT",
+        "WINDOW_60S_ALERT"
+      ]
+    },
+    {
+      "event_id": "approved-12",
+      "decision": "PAUSE",
+      "reason_codes": [
+        "ABOVE_FREQ_BASELINE",
+        "WINDOW_10S_ALERT",
+        "WINDOW_60S_ALERT"
+      ]
+    },
+    {
+      "event_id": "approved-13",
+      "decision": "PAUSE",
+      "reason_codes": [
+        "ABOVE_FREQ_BASELINE",
+        "WINDOW_10S_ALERT",
+        "WINDOW_60S_ALERT"
+      ]
+    },
+    {
+      "event_id": "approved-14",
+      "decision": "PAUSE",
+      "reason_codes": [
+        "ABOVE_FREQ_BASELINE",
+        "WINDOW_10S_ALERT",
+        "WINDOW_60S_ALERT"
+      ]
+    },
+    {
+      "event_id": "approved-15",
+      "decision": "PAUSE",
+      "reason_codes": [
+        "ABOVE_FREQ_BASELINE",
+        "WINDOW_10S_ALERT",
+        "WINDOW_60S_ALERT"
+      ]
+    },
+    {
+      "event_id": "approved-16",
+      "decision": "PAUSE",
+      "reason_codes": [
+        "ABOVE_FREQ_BASELINE",
+        "WINDOW_10S_ALERT",
+        "WINDOW_60S_ALERT"
+      ]
+    },
+    {
+      "event_id": "approved-17",
+      "decision": "PAUSE",
+      "reason_codes": [
+        "ABOVE_FREQ_BASELINE",
+        "WINDOW_10S_ALERT",
+        "WINDOW_60S_ALERT"
+      ]
+    }
+  ]
+}

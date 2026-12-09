@@ -1,0 +1,11 @@
+{
+  "trace_id": "trace-20261209024442-831989a24c37",
+  "event_id": "http-extra-14",
+  "decision": "PAUSE",
+  "decided_at": "2026-12-09T02:44:42.440361Z",
+  "reason_codes": [
+    "ABOVE_FREQ_BASELINE",
+    "WINDOW_10S_ALERT",
+    "WINDOW_60S_ALERT"
+  ]
+}
