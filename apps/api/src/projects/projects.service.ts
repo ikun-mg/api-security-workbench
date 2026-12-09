@@ -1,7 +1,7 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { randomUUID } from 'node:crypto';
-import { DataSource, EntityManager, Repository } from 'typeorm';
+import { DataSource, EntityManager, IsNull, Repository } from 'typeorm';
 import {
   AuditEventEntity,
   MembershipEntity,
@@ -335,12 +335,15 @@ export class ProjectsService {
   async upsertUpstream(context: AuthContext, projectId: string, input: UpsertUpstreamDto, requestId: string) {
     this.requireSystemAdmin(context);
     this.authService.requireRecentReauthentication(context);
-    await this.assertActiveProject(projectId);
     if (normalizeBaseUrl(input.base_url) !== 'https://api.openai.com/v1') {
       throw new ForbiddenException('Upstream destination is not allowed');
     }
     const encrypted = encryptValue(input.api_key, getEnvironment().credentialMasterKey);
     return this.dataSource.transaction(async (manager) => {
+      const project = await manager.findOne(ProjectEntity, {
+        where: { id: projectId, status: 'ACTIVE' }, lock: { mode: 'pessimistic_write' },
+      });
+      if (!project) throw new NotFoundException('Resource not found');
       let service = await manager.findOneBy(UpstreamServiceEntity, { projectId, kind: input.kind });
       service ??= manager.create(UpstreamServiceEntity, { id: randomUUID(), projectId, kind: input.kind });
       Object.assign(service, {
@@ -352,7 +355,7 @@ export class ProjectsService {
       await manager.save(service);
       await manager.update(
         UpstreamCredentialEntity,
-        { projectId, upstreamServiceId: service.id, supersededAt: null },
+        { projectId, upstreamServiceId: service.id, supersededAt: IsNull() },
         { supersededAt: new Date() },
       );
       await manager.save(
@@ -382,7 +385,8 @@ export class ProjectsService {
     await this.requireProjectSecurityReader(context, projectId);
     const upstream = await this.upstreams.findOneBy({ projectId, kind: 'OPENAI_RESPONSES' });
     if (!upstream) throw new NotFoundException('Resource not found');
-    return publicUpstream(upstream);
+    const active = await this.credentials.countBy({ projectId, upstreamServiceId: upstream.id, supersededAt: IsNull() });
+    return publicUpstream(upstream, active > 0);
   }
 
   async probeUpstream(context: AuthContext, projectId: string, requestId: string) {
@@ -613,7 +617,7 @@ function publicPolicy(policy: PolicyVersionEntity) {
   };
 }
 
-function publicUpstream(upstream: UpstreamServiceEntity) {
+function publicUpstream(upstream: UpstreamServiceEntity, credentialConfigured: boolean) {
   return {
     id: upstream.id,
     project_id: upstream.projectId,
@@ -621,7 +625,7 @@ function publicUpstream(upstream: UpstreamServiceEntity) {
     base_url: upstream.baseUrl,
     allowed_model: upstream.allowedModel,
     status: upstream.status,
-    credential_configured: true,
+    credential_configured: credentialConfigured,
     updated_at: upstream.updatedAt,
   };
 }
