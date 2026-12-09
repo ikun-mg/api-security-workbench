@@ -43,12 +43,12 @@ export class AuthController {
   @Post('mfa/confirm')
   @UseGuards(UserAuthGuard)
   confirmMfa(@Req() request: Request, @Body() input: ConfirmMfaDto) {
-    return this.authService.confirmMfa(request.auth!, input.code);
+    return this.authService.confirmMfa(request.auth!, input.code, request.requestId);
   }
 
   @Post('reauth')
   @UseGuards(UserAuthGuard)
   reauthenticate(@Req() request: Request, @Body() input: ReauthenticateDto) {
-    return this.authService.reauthenticate(request.auth!, input);
+    return this.authService.reauthenticate(request.auth!, input, request.requestId);
   }
 }

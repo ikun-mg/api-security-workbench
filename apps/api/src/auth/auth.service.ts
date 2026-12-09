@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, EntityManager, IsNull, Repository } from 'typeorm';
 import {
   AuditEventEntity,
   AuthenticationThrottleEntity,
@@ -129,16 +129,7 @@ export class AuthService {
       }
 
       if (!credentialsValid) {
-        const windowExpired = !throttle ||
-          now.getTime() - throttle.windowStartedAt.getTime() >= environment.loginFailureWindowSeconds * 1000;
-        const failureCount = windowExpired ? 1 : throttle!.failureCount + 1;
-        const newlyBlocked = failureCount >= environment.loginFailureLimit;
-        await throttles.save(throttles.create({
-          subjectDigest,
-          failureCount,
-          windowStartedAt: windowExpired ? now : throttle!.windowStartedAt,
-          blockedUntil: newlyBlocked ? new Date(now.getTime() + environment.loginBlockSeconds * 1000) : null,
-        }));
+        const newlyBlocked = await this.recordFailure(manager, subjectDigest, throttle, now);
         if (newlyBlocked && user) {
           await manager.save(manager.create(AuditEventEntity, {
             id: randomUUID(), projectId: null, actorUserId: user.id, requestId,
@@ -309,51 +300,88 @@ export class AuthService {
     }
     const secret = issueTotpSecret();
     const encrypted = encryptValue(secret, getEnvironment().credentialMasterKey);
-    Object.assign(context.user, {
+    const enrollment = {
       mfaCiphertext: encrypted.ciphertext,
       mfaNonce: encrypted.nonce,
       mfaAuthTag: encrypted.authTag,
       mfaConfirmedAt: null,
       mfaLastStep: null,
-    });
-    await this.users.save(context.user);
+    };
+    const updated = await this.users.update({ id: context.user.id, status: 'ACTIVE', mfaConfirmedAt: IsNull() }, enrollment);
+    if (updated.affected !== 1) throw new ConflictException('MFA is already enabled');
+    Object.assign(context.user, enrollment);
     return { secret, otpauth_uri: buildTotpUri(context.user.email, secret) };
   }
 
-  async confirmMfa(context: AuthContext, code: string) {
-    const step = verifyTotp(this.readMfaSecret(context.user), code);
-    if (step === null) throw new UnauthorizedException('Invalid MFA code');
-    context.user.mfaConfirmedAt = new Date();
-    context.user.mfaLastStep = String(step);
-    await this.users.save(context.user);
-    return { mfa_enabled: true, confirmed_at: context.user.mfaConfirmedAt.toISOString() };
+  private async recordFailure(manager: EntityManager, subjectDigest: Buffer, throttle: AuthenticationThrottleEntity | null, now: Date) {
+    const environment = getEnvironment();
+    const throttles = manager.getRepository(AuthenticationThrottleEntity);
+    const windowExpired = !throttle ||
+      now.getTime() - throttle.windowStartedAt.getTime() >= environment.loginFailureWindowSeconds * 1000;
+    const failureCount = windowExpired ? 1 : throttle!.failureCount + 1;
+    const newlyBlocked = failureCount >= environment.loginFailureLimit;
+    await throttles.save(throttles.create({
+      subjectDigest,
+      failureCount,
+      windowStartedAt: windowExpired ? now : throttle!.windowStartedAt,
+      blockedUntil: newlyBlocked ? new Date(now.getTime() + environment.loginBlockSeconds * 1000) : null,
+    }));
+    return newlyBlocked;
   }
 
-  async reauthenticate(context: AuthContext, input: ReauthenticateDto) {
-    if (!context.user.mfaConfirmedAt) throw new ForbiddenException('MFA is required');
-    const passwordValid = await verifyPassword(input.password, context.user.passwordHash);
-    const step = verifyTotp(this.readMfaSecret(context.user), input.otp);
-    if (!passwordValid || step === null) {
-      throw new UnauthorizedException('Invalid credentials');
-    }
-    const verifiedAt = new Date();
-    await this.dataSource.transaction(async (manager) => {
-      const update = await manager.createQueryBuilder()
-        .update(UserEntity)
-        .set({ mfaLastStep: String(step) })
-        .where('id = :id AND status = :status', { id: context.user.id, status: 'ACTIVE' })
-        .andWhere('(mfa_last_step IS NULL OR mfa_last_step < :step)', { step })
-        .execute();
-      if (update.affected !== 1) throw new UnauthorizedException('Invalid credentials');
-      await this.updateActiveSession(manager.getRepository(UserSessionEntity), context.session, {
-        reauthenticatedAt: verifiedAt,
-      });
-    });
+  async confirmMfa(context: AuthContext, code: string, requestId: string = randomUUID()) {
+    const confirmedAt = await this.verifyMfaAction(context, 'MFA_CONFIRM', code, requestId);
+    return { mfa_enabled: true, confirmed_at: confirmedAt.toISOString() };
+  }
+
+  async reauthenticate(context: AuthContext, input: ReauthenticateDto, requestId: string = randomUUID()) {
+    const verifiedAt = await this.verifyMfaAction(context, 'SESSION_REAUTH', input.otp, requestId, input.password);
     context.session.reauthenticatedAt = verifiedAt;
-    const expiresAt = new Date(
-      context.session.reauthenticatedAt.getTime() + getEnvironment().reauthWindowSeconds * 1000,
-    );
-    return { reauthenticated_until: expiresAt.toISOString() };
+    return { reauthenticated_until: new Date(verifiedAt.getTime() + getEnvironment().reauthWindowSeconds * 1000).toISOString() };
+  }
+
+  private async verifyMfaAction(context: AuthContext, action: 'MFA_CONFIRM' | 'SESSION_REAUTH', otp: string, requestId: string, password?: string) {
+    const digest = tokenDigest(action + ':' + context.user.id, getEnvironment().tokenPepper);
+    const result = await this.dataSource.transaction(async manager => {
+      const user = await manager.findOne(UserEntity, { where: { id: context.user.id, status: 'ACTIVE' }, lock: { mode: 'pessimistic_write' } });
+      if (!user) throw new UnauthorizedException('Invalid credentials');
+      const now = new Date();
+      const throttles = manager.getRepository(AuthenticationThrottleEntity);
+      const throttle = await throttles.findOneBy({ subjectDigest: digest });
+      if (throttle?.blockedUntil && throttle.blockedUntil > now) return 'blocked';
+      const confirming = action === 'MFA_CONFIRM';
+      const audit = (outcome: 'SUCCESS' | 'DENIED') => manager.insert(AuditEventEntity, {
+        id: randomUUID(), projectId: null, actorUserId: user.id, requestId, action, outcome,
+        resourceType: 'USER_SESSION', resourceId: context.session.id, metadata: {},
+      });
+      if (confirming && user.mfaConfirmedAt) {
+        await audit('DENIED');
+        return 'confirmed';
+      }
+      if (!confirming && !user.mfaConfirmedAt) throw new ForbiddenException('MFA is required');
+      const step = verifyTotp(this.readMfaSecret(user), otp);
+      if (step !== null && (confirming || await verifyPassword(password!, user.passwordHash))) {
+        const update = manager.createQueryBuilder().update(UserEntity)
+          .set(confirming ? { mfaConfirmedAt: now, mfaLastStep: String(step) } : { mfaLastStep: String(step) })
+          .where('id = :id', { id: user.id })
+          .andWhere('(mfa_last_step IS NULL OR mfa_last_step < :step)', { step });
+        if (confirming) update.andWhere('mfa_confirmed_at IS NULL');
+        if ((await update.execute()).affected === 1) {
+          await this.updateActiveSession(manager.getRepository(UserSessionEntity), context.session,
+            confirming ? { lastSeenAt: now } : { reauthenticatedAt: now });
+          await throttles.delete({ subjectDigest: digest });
+          await audit('SUCCESS');
+          return now;
+        }
+      }
+      const blocked = await this.recordFailure(manager, digest, throttle, now);
+      await audit('DENIED');
+      return blocked ? 'blocked' : 'invalid';
+    });
+    if (result === 'blocked') throw new HttpException({ code: 'AUTHENTICATION_THROTTLED', message: 'Too many authentication attempts' }, 429);
+    if (result === 'confirmed') throw new ConflictException('MFA is already enabled');
+    if (result === 'invalid') throw new UnauthorizedException('Invalid credentials');
+    return result;
   }
 
   private async updateActiveSession(

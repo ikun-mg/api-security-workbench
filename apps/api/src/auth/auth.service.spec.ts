@@ -11,15 +11,15 @@ import { AuthService } from './auth.service.js';
 describe('AuthService MFA enrollment', () => {
   const originalMasterKey = process.env.CREDENTIAL_MASTER_KEY;
   const originalReauthWindow = process.env.REAUTH_WINDOW_SECONDS;
-  let saveUser: ReturnType<typeof vi.fn>;
+  let updateUser: ReturnType<typeof vi.fn>;
   let service: AuthService;
 
   beforeEach(() => {
     process.env.CREDENTIAL_MASTER_KEY = Buffer.alloc(32, 11).toString('base64');
     process.env.REAUTH_WINDOW_SECONDS = '300';
-    saveUser = vi.fn(async (user: UserEntity) => user);
+    updateUser = vi.fn(async () => ({ affected: 1 }));
     service = new AuthService(
-      { save: saveUser } as unknown as Repository<UserEntity>,
+      { update: updateUser } as unknown as Repository<UserEntity>,
       {} as Repository<UserSessionEntity>,
       {} as Repository<MembershipEntity>,
       {} as DataSource,
@@ -41,7 +41,7 @@ describe('AuthService MFA enrollment', () => {
     expect(result.secret).toBeTruthy();
     expect(result.otpauth_uri).toContain('otpauth://totp/');
     expect(context.user.mfaCiphertext).not.toContain(result.secret);
-    expect(saveUser).toHaveBeenCalledOnce();
+    expect(updateUser).toHaveBeenCalledOnce();
   });
 
   it('rejects replacement of confirmed MFA without changing the active secret', async () => {
@@ -51,7 +51,7 @@ describe('AuthService MFA enrollment', () => {
     await expect(service.enrollMfa(context)).rejects.toThrow('MFA is already enabled');
     expect(context.user.mfaCiphertext).toBe('existing-ciphertext');
     expect(context.user.mfaConfirmedAt).not.toBeNull();
-    expect(saveUser).not.toHaveBeenCalled();
+    expect(updateUser).not.toHaveBeenCalled();
   });
 
   it('does not open a single-factor window even after recent reauthentication', async () => {
@@ -61,7 +61,7 @@ describe('AuthService MFA enrollment', () => {
     await expect(service.enrollMfa(context)).rejects.toThrow('MFA is already enabled');
     expect(context.user.mfaCiphertext).toBe('existing-ciphertext');
     expect(context.user.mfaConfirmedAt).not.toBeNull();
-    expect(saveUser).not.toHaveBeenCalled();
+    expect(updateUser).not.toHaveBeenCalled();
   });
 });
 
