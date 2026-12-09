@@ -283,11 +283,11 @@ export class AutomationService implements OnModuleInit, OnModuleDestroy {
       task.status = exhausted ? 'MANUAL_REQUIRED' : 'RETRY_WAIT'; task.lastErrorCode = code;
       task.availableAt = new Date(Date.now() + RETRY_MS); task.leaseOwner = null; task.leaseExpiresAt = null;
       await manager.save([attempt, task]);
-      if (task.type === 'RECONCILE_CALL') await this.recordChannelFailure(manager, task.projectId, code);
+      if (task.type === 'RECONCILE_CALL') await this.recordChannelFailure(manager, task.projectId, code, attemptId);
     });
   }
 
-  private async recordChannelFailure(manager: EntityManager, projectId: string, code: string): Promise<void> {
+  private async recordChannelFailure(manager: EntityManager, projectId: string, code: string, attemptId: string): Promise<void> {
     await manager.createQueryBuilder().insert().into(ChannelStateEntity).values({
       id: randomUUID(), projectId, status: 'ACTIVE', consecutiveFailures: 0, probeAttempts: 0, lastReason: null,
     }).orIgnore().execute();
@@ -301,9 +301,9 @@ export class AutomationService implements OnModuleInit, OnModuleDestroy {
       channel.status = getEnvironment().upstreamMode === 'openai' ? 'MANUAL_HOLD' : 'AUTO_PAUSED';
       if (channel.status === 'AUTO_PAUSED') await manager.createQueryBuilder().insert().into(AutomationTaskEntity).values({
         id: randomUUID(), projectId, gatewayRequestId: null, type: 'PROBE_UPSTREAM', status: 'PENDING', ruleId: 'AUT-005',
-        operationKey: `probe:${projectId}:${channel.consecutiveFailures}`, payload: {}, attemptCount: 0, maxAttempts: 3,
+        operationKey: `probe:${projectId}:${attemptId}`, payload: {}, attemptCount: 0, maxAttempts: 3,
         availableAt: new Date(Date.now() + 2_000), expiresAt: new Date(Date.now() + 2 * 60_000), leaseOwner: null, leaseExpiresAt: null, currentAttemptId: null, lastErrorCode: null,
-      }).orIgnore().execute();
+      }).execute();
     }
     await manager.save(channel);
   }

@@ -1,0 +1,43 @@
+{
+  "postgres": "18.1",
+  "cycles": [
+    {
+      "cycle": 1,
+      "project": "f2ec6528-8113-4530-9cb4-1edae16f9bd0",
+      "failuresAtPause": 2,
+      "probeKey": "probe:f2ec6528-8113-4530-9cb4-1edae16f9bd0:59510eb9-5cfa-49bf-b5b7-11c9211e7595",
+      "probeAttempts": [
+        "RETRY",
+        "SUCCEEDED"
+      ],
+      "recoveryTask": "eafc4ec4-a5e8-401c-b863-8b3ca5144d57",
+      "readinessHttp": [
+        503,
+        200,
+        200
+      ],
+      "finalStatus": "ACTIVE",
+      "finalFailures": 0,
+      "restoredCallStatus": 200
+    },
+    {
+      "cycle": 2,
+      "project": "f2ec6528-8113-4530-9cb4-1edae16f9bd0",
+      "failuresAtPause": 2,
+      "probeKey": "probe:f2ec6528-8113-4530-9cb4-1edae16f9bd0:baa1f57d-9413-414d-82b8-e0cc3f5279af",
+      "probeAttempts": [
+        "RETRY",
+        "SUCCEEDED"
+      ],
+      "recoveryTask": "7d8c24ea-e8e6-4f6a-9895-85bbe01628d4",
+      "readinessHttp": [
+        503,
+        200,
+        200
+      ],
+      "finalStatus": "ACTIVE",
+      "finalFailures": 0,
+      "restoredCallStatus": 200
+    }
+  ]
+}
