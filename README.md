@@ -110,6 +110,8 @@ npm test
 npm run build
 ```
 
+真库回归使用带 pgcrypto 的 PostgreSQL 工具目录（`PG_BIN`），可用 `VERIFICATION_TMPDIR` 指定已存在的临时父目录。执行 `npm run test:pg` 会编译当前 API，顺序启动十个一次性 PostgreSQL 集群并验证并发、权限、恢复及窗口行为。
+
 复制 `.env.example` 时必须替换本地占位秘密；32 字节主密钥可在 PowerShell 中生成：
 
 ```powershell

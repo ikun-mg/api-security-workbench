@@ -38,7 +38,7 @@ flowchart TD
   G1 -- 是 --> G11[从共享库有界扫描未完成相邻命中对]
   G11 --> G12{存在持久候选双窗?}
   G12 -- 否 --> G2
-  G12 -- 是 --> G3{双窗哈希重算一致且仍相邻命中?}
+  G12 -- 是 --> G3{双窗完整且哈希一致 仍相邻命中?}
   G3 -- 否 --> G13[标记来源变更/跳过 候选不动作]
   G3 -- 是 --> G4{通道ACTIVE且无探测/恢复任务?}
   G4 -- 否 --> G2
@@ -51,7 +51,7 @@ flowchart TD
   G7 --> G8{负责人/管理员近期密码+MFA复验并提交理由与证据?}
   G8 -- 否 --> G9[保持AUTO_PAUSED]
   G8 -- 是 --> G10[人工恢复事务与审计]
-  M --> N{结果 用量 并发字段齐全?}
+  M --> N{终态与并发齐全 已执行有用量?}
   N -- 否 --> O[INSUFFICIENT_EVIDENCE]
   N -- 是 --> P[COMPLETE 但只 OBSERVATION_ONLY]
   O --> Q[独立 Worker 按 last_verified_at 轮转复核来源哈希]
@@ -60,8 +60,8 @@ flowchart TD
   Q --> V{来源哈希变化?}
   V -- 是 --> R[LATE_REVISION 和 LATE_OUTCOME 不静默改判]
   V -- 否 --> S[仅更新 last_verified_at 保留原窗口]
-  R --> T([待后续修订设计])
-  S --> T
+  R --> K
+  S --> T([等待后续定期核验])
   D0 --> U[独立拒绝事务]
   U --> U1[写哈希链审计]
   U1 --> U2{显式 observe 且策略已知?}

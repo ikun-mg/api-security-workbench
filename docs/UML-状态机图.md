@@ -66,7 +66,7 @@ stateDiagram-v2
   AUTO_PAUSED --> PROBING: 有限探测
   AUTO_PAUSED --> ACTIVE: 人工重新认证与留痕（仅固定规则暂停）
   AUTO_PAUSED --> MANUAL_HOLD: 高风险/证据冲突
-  PROBING --> RECOVERING: 能力确认
+  PROBING --> RECOVERING: 探活后持锁确认仍为普通探测
   PROBING --> AUTO_PAUSED: 探测失败
   PROBING --> MANUAL_HOLD
   RECOVERING --> ACTIVE: 再次独立确认
