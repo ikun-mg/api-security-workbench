@@ -116,6 +116,7 @@ export class UpstreamServiceEntity {
 }
 
 @Entity('upstream_credentials')
+@Index('uq_upstream_credentials_active', ['projectId', 'upstreamServiceId'], { unique: true, where: 'superseded_at IS NULL' })
 export class UpstreamCredentialEntity {
   @PrimaryColumn('uuid') id!: string;
   @Index() @Column({ name: 'project_id', type: 'uuid' }) projectId!: string;

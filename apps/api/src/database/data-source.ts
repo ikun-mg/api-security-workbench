@@ -18,6 +18,7 @@ import { OnlineRuleActions1761100000000 } from './migrations/1761100000000-onlin
 import { OnlineObservationGapLedger1761200000000 } from './migrations/1761200000000-online-observation-gap-ledger.js';
 import { ProjectApiBans1761300000000 } from './migrations/1761300000000-project-api-bans.js';
 import { ExpiredSends1761400000000 } from './migrations/1761400000000-expired-sends.js';
+import { UniqueActiveCredential1761500000000 } from './migrations/1761500000000-unique-active-credential.js';
 import { ACCESS_ENTITIES } from '../access/access.entities.js';
 
 const databaseUrl =
@@ -51,6 +52,7 @@ const dataSource = new DataSource({
     OnlineObservationGapLedger1761200000000,
     ProjectApiBans1761300000000,
     ExpiredSends1761400000000,
+    UniqueActiveCredential1761500000000,
   ],
 });
 

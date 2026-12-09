@@ -58,7 +58,28 @@ await withIsolatedPostgres('credential-rotation-', async db => {
     if (lock.isTransactionActive) await lock.rollbackTransaction();
     await lock.release();
   }
+  // Exercise both the historical nonunique schema and the DB invariant without the service lock.
+  const baseline = db.migrations.findIndex(m => m.constructor.name === 'UniqueActiveCredential1761500000000');
+  assert.ok(baseline >= 0);
+  const upgrade = db.migrations.slice(baseline).map(m => m.name ?? m.constructor.name);
+  for (const _ of upgrade) await db.undoLastMigration();
+  const [current] = await active(b);
+  const insertActive = () => repo('UpstreamCredential').insert({ ...current, id: randomUUID(), supersededAt: null });
+  await insertActive();
+  const duplicateKey = err => err.driverError?.code === '23505';
+  await assert.rejects(db.runMigrations(), duplicateKey);
+  assert.equal((await active(b)).length, 2);
+  assert.ok((await db.query("SELECT to_regclass('idx_upstream_credentials_active') AS idx"))[0].idx);
+  await rotate(b);
+  assert.deepEqual((await db.runMigrations()).map(m => m.name), upgrade);
+  await assert.rejects(insertActive(), duplicateKey);
+  await repo('UpstreamCredential').update({ projectId: b.id, supersededAt: IsNull() }, { supersededAt: new Date() });
+  const competing = await Promise.allSettled([insertActive(), insertActive()]);
+  assert.equal(competing.filter(r => r.status === 'fulfilled').length, 1);
+  assert.equal(competing.filter(r => r.status === 'rejected' && duplicateKey(r.reason)).length, 1);
+  assert.equal((await active(b)).length, 1);
   console.log(JSON.stringify({ postgres: (await db.query('SHOW server_version'))[0].server_version,
     concurrentRotations: 5, oldCredentialInactive: true, inactiveHistoryPreserved: true,
-    configurationFlagScoped: true, concurrentDisableHttpStatus: 404 }));
+    configurationFlagScoped: true, concurrentDisableHttpStatus: 404, migrationUpDownUp: true,
+    ambiguousHistoryRejected: true, concurrentDirectInsertWinners: 1, duplicateSqlState: '23505' }));
 });
