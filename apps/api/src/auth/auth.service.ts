@@ -262,8 +262,9 @@ export class AuthService {
     }
     const user = await this.users.findOneBy({ id: session.userId });
     if (!user || user.status !== 'ACTIVE') throw new UnauthorizedException('Invalid session');
-    session.lastSeenAt = new Date();
-    await this.sessions.save(session);
+    const seenAt = new Date();
+    await this.updateActiveSession(this.sessions, session, { lastSeenAt: seenAt });
+    session.lastSeenAt = seenAt;
     return { user, session };
   }
 
@@ -335,20 +336,38 @@ export class AuthService {
     if (!passwordValid || step === null) {
       throw new UnauthorizedException('Invalid credentials');
     }
-    const update = await this.users
-      .createQueryBuilder()
-      .update(UserEntity)
-      .set({ mfaLastStep: String(step) })
-      .where('id = :id', { id: context.user.id })
-      .andWhere('(mfa_last_step IS NULL OR mfa_last_step < :step)', { step })
-      .execute();
-    if (update.affected !== 1) throw new UnauthorizedException('Invalid credentials');
-    context.session.reauthenticatedAt = new Date();
-    await this.sessions.save(context.session);
+    const verifiedAt = new Date();
+    await this.dataSource.transaction(async (manager) => {
+      const update = await manager.createQueryBuilder()
+        .update(UserEntity)
+        .set({ mfaLastStep: String(step) })
+        .where('id = :id AND status = :status', { id: context.user.id, status: 'ACTIVE' })
+        .andWhere('(mfa_last_step IS NULL OR mfa_last_step < :step)', { step })
+        .execute();
+      if (update.affected !== 1) throw new UnauthorizedException('Invalid credentials');
+      await this.updateActiveSession(manager.getRepository(UserSessionEntity), context.session, {
+        reauthenticatedAt: verifiedAt,
+      });
+    });
+    context.session.reauthenticatedAt = verifiedAt;
     const expiresAt = new Date(
       context.session.reauthenticatedAt.getTime() + getEnvironment().reauthWindowSeconds * 1000,
     );
     return { reauthenticated_until: expiresAt.toISOString() };
+  }
+
+  private async updateActiveSession(
+    repository: Repository<UserSessionEntity>,
+    session: UserSessionEntity,
+    timestamp: { lastSeenAt: Date } | { reauthenticatedAt: Date },
+  ): Promise<void> {
+    const result = await repository.createQueryBuilder()
+      .update(UserSessionEntity)
+      .set(timestamp)
+      .where('id = :id AND user_id = :userId', { id: session.id, userId: session.userId })
+      .andWhere('revoked_at IS NULL AND expires_at > clock_timestamp()')
+      .execute();
+    if (result.affected !== 1) throw new UnauthorizedException('Invalid session');
   }
 
   requireRecentReauthentication(context: AuthContext): void {
