@@ -137,7 +137,9 @@ export class ProjectsService {
     if (!user) throw new NotFoundException('Resource not found');
     return this.dataSource.transaction(async (manager) => {
       const repository = manager.getRepository(MembershipEntity);
-      const existing = await repository.findOneBy({ projectId, userId: user.id });
+      await this.lockMembershipChange(manager, context, projectId);
+      const existing = await repository.findOne({ where: { projectId, userId: user.id }, lock: { mode: 'pessimistic_write' } });
+      if (existing?.role === 'PROJECT_OWNER') throw new ForbiddenException('Use transferOwner to change project ownership');
       const membership = existing ?? repository.create({
         id: randomUUID(),
         projectId,
@@ -153,27 +155,29 @@ export class ProjectsService {
 
   async removeMember(context: AuthContext, projectId: string, userId: string, requestId: string) {
     await this.requireProjectManager(context, projectId, requestId, 'MEMBERSHIP_REMOVE');
-    const membership = await this.memberships.findOneBy({ projectId, userId });
-    if (!membership) throw new NotFoundException('Resource not found');
-    if (membership.role === 'PROJECT_OWNER') {
-      throw new ForbiddenException('Transfer project ownership before removing the owner');
-    }
-    await this.dataSource.transaction(async (manager) => {
+    this.authService.requireRecentReauthentication(context);
+    return this.dataSource.transaction(async (manager) => {
+      await this.lockMembershipChange(manager, context, projectId);
+      const membership = await manager.findOne(MembershipEntity, { where: { projectId, userId }, lock: { mode: 'pessimistic_write' } });
+      if (!membership) throw new NotFoundException('Resource not found');
+      if (membership.role === 'PROJECT_OWNER') throw new ForbiddenException('Use transferOwner before removing the owner');
       await manager.delete(MembershipEntity, { id: membership.id });
       await this.audit(manager.getRepository(AuditEventEntity), context, requestId, 'MEMBERSHIP_REMOVE', 'MEMBERSHIP', membership.id, projectId);
+      return { id: membership.id, removed: true };
     });
-    return { id: membership.id, removed: true };
+  }
+
+  private async lockMembershipChange(manager: EntityManager, context: AuthContext, projectId: string) {
+    const project = await manager.findOne(ProjectEntity, { where: { id: projectId, status: 'ACTIVE' }, lock: { mode: 'pessimistic_write' } });
+    if (!project) throw new NotFoundException('Resource not found');
+    await this.requireProjectManagerInTransaction(manager, context, projectId);
   }
 
   async transferOwner(context: AuthContext, projectId: string, input: TransferOwnerDto, requestId: string) {
     await this.requireProjectManager(context, projectId, requestId, 'PROJECT_OWNER_TRANSFER');
     this.authService.requireRecentReauthentication(context);
     return this.dataSource.transaction(async (manager) => {
-      await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [projectId]);
-      if (context.user.systemRole !== 'SYSTEM_ADMIN') {
-        const actor = await manager.findOneBy(MembershipEntity, { projectId, userId: context.user.id });
-        if (actor?.role !== 'PROJECT_OWNER') throw new NotFoundException('Resource not found');
-      }
+      await this.lockMembershipChange(manager, context, projectId);
       const targetUser = await manager.findOneBy(UserEntity, { id: input.new_owner_user_id, status: 'ACTIVE' });
       if (!targetUser) throw new NotFoundException('Resource not found');
       const currentOwner = await manager.findOneBy(MembershipEntity, { projectId, role: 'PROJECT_OWNER' });
