@@ -134,11 +134,10 @@ export class GatewayService {
         if (upstream.baseUrl !== 'https://api.openai.com/v1' || upstream.allowedModel !== input.model) {
           throw coded(HttpStatus.SERVICE_UNAVAILABLE, 'CHANNEL_PAUSED', 'Upstream target or model is not approved');
         }
-        const activeCredentials = await manager.find(UpstreamCredentialEntity, {
+        const activeCredential = await manager.findOne(UpstreamCredentialEntity, {
           where: { projectId: context.project.id, upstreamServiceId: upstream.id, supersededAt: IsNull() },
-          take: 2,
+          order: { createdAt: 'DESC' },
         });
-        const activeCredential = activeCredentials.length === 1 ? activeCredentials[0] : undefined;
         if (!activeCredential) throw coded(HttpStatus.SERVICE_UNAVAILABLE, 'CHANNEL_PAUSED', 'Project upstream credential is unavailable');
         try {
           credential = {

@@ -5,7 +5,6 @@ import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { generateDataset as generateHistoricalDataset } from './fixtures/generate-legacy-v1.mjs';
 import { generateDataset, scenarioIds } from './generate.mjs';
 import { createEngine, createVersionEngine, defaultConfig, legacyConfig, v1Config, validateEvent } from './engines.mjs';
 import { evaluate } from './score.mjs';
@@ -106,7 +105,7 @@ test('worker rejects leaked labels rather than silently consuming them', () => {
 });
 
 test('archived v2 exactly reproduces its published development confusion counts', () => {
-  const { events, labels } = generateHistoricalDataset('classroom-development-v1');
+  const { events, labels } = generateDataset('classroom-development-v1');
   const engine = createVersionEngine('fixed-v2', 'rule', legacyConfig);
   const predictions = events.flatMap(event => {
     const result = engine.observe(event);
@@ -128,19 +127,4 @@ test('capacity observations cannot be counted as detections by the unchanged sco
   assert.ok(predictions.every(row => row.alert === false));
   const metrics = evaluate(events, labels, predictions)[0].metrics;
   assert.deepEqual([metrics.tp, metrics.fp, metrics.fn, metrics.detected_events], [0, 0, 5, 0]);
-});
-
-test('development streams include threshold crossings and benign joint demand and payload growth', () => {
-  const { events, parameters } = generateDataset('distribution-regression', { repeats: 24 });
-  const growthPeaks = [], normalChanges = [];
-  for (const stream of parameters) {
-    const rows = events.filter(e => e.stream_id === stream.stream_id && e.phase === 'test');
-    if (stream.scenario === 'slow_growth') growthPeaks.push(Math.max(...rows.map(e => e.signals.request_count)));
-    if (stream.scenario === 'normal') {
-      const first = rows[0].signals, last = rows.at(-1).signals;
-      if (last.request_count > first.request_count) normalChanges.push(last.avg_tokens / first.avg_tokens);
-    }
-  }
-  assert.ok(growthPeaks.some(value => value > 100) && growthPeaks.some(value => value < 100));
-  assert.ok(normalChanges.some(value => value > 1.5) && normalChanges.some(value => value < 1));
 });

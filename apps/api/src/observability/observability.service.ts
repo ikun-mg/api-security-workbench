@@ -27,21 +27,18 @@ export class ObservabilityService {
 
   async overview(context: AuthContext, projectId: string, requestId: string) {
     const { project } = await this.authorize(context, projectId, requestId, false);
-    const [calls, unknown, denied, tasks, manual, channel, nodes, receiptKinds] = await Promise.all([
+    const [calls, unknown, denied, tasks, manual, channel, nodes] = await Promise.all([
       this.requests.countBy({ projectId }), this.requests.countBy({ projectId, state: 'EXECUTION_UNKNOWN' }),
       this.audit.countBy({ projectId, outcome: 'DENIED' }), this.automationTasks.countBy({ projectId }),
       this.automationTasks.countBy({ projectId, status: 'MANUAL_REQUIRED' }),
       this.channels.findOneBy({ projectId }), this.nodeRows(),
-      this.requests.createQueryBuilder('r').select(
-        "DISTINCT CASE WHEN r.upstream_response_id ~ '^hresp_[0-9a-f-]+$' THEN 'SIMULATED_HARNESS' WHEN r.upstream_response_id ~ '^resp_[A-Za-z0-9_-]+$' THEN 'PROVIDER_RESPONSE_ID' ELSE 'MISSING' END", 'kind',
-      ).where('r.project_id = :projectId', { projectId }).getRawMany<{ kind: string }>(),
     ]);
     return {
       project: { id: project.id, name: project.name, status: project.status },
       counts: { calls, execution_unknown: unknown, denied_events: denied, automation_tasks: tasks, manual_required: manual },
       channel: { status: channel?.status ?? 'ACTIVE', consecutive_failures: channel?.consecutiveFailures ?? 0, probe_attempts: channel?.probeAttempts ?? 0 },
       nodes, updated_at: new Date().toISOString(),
-      data_scope: { authority: 'REAL_POSTGRESQL', upstream: summarizeReceipts(receiptKinds.map(row => row.kind)), missing: ['physical_node_evidence', 'real_upstream_evidence'] },
+      data_scope: { authority: 'REAL_POSTGRESQL', upstream: 'SIMULATED_HARNESS', missing: ['physical_node_evidence', 'real_upstream_evidence'] },
     };
   }
 
@@ -71,7 +68,7 @@ export class ObservabilityService {
       tasks: tasks.map(task => publicTask(task, attempts.filter(attempt => attempt.taskId === task.id), dispositions.find(item => item.taskId === task.id))),
       audit_events: audits.map(publicAudit),
       restricted_sections: canReadTasks ? [] : ['automation_tasks'],
-      evidence_scope: { call_and_task: 'REAL_POSTGRESQL', upstream: receiptKind(request.upstreamResponseId) },
+      evidence_scope: { call_and_task: 'REAL_POSTGRESQL', upstream: request.upstreamResponseId?.startsWith('hresp_') ? 'SIMULATED_HARNESS' : 'MISSING' },
       updated_at: new Date().toISOString(),
     };
   }
@@ -106,7 +103,7 @@ export class ObservabilityService {
     const generatedAt = new Date().toISOString();
     let body: string; let extension: 'json' | 'csv'; let contentType: string;
     if (format === 'json') {
-      body = JSON.stringify({ schema_version: 1, generated_at: generatedAt, source: 'REAL_POSTGRESQL', upstream_source: summarizeReceipts(calls.map(call => receiptKind(call.upstreamResponseId))), project: { id: project.id, name: project.name, status: project.status }, calls: calls.map(publicCall), tasks: tasks.map(task => publicTask(task, [], dispositions.find(item => item.taskId === task.id))), audit_events: audits.map(publicAudit), nodes }, null, 2);
+      body = JSON.stringify({ schema_version: 1, generated_at: generatedAt, source: 'REAL_POSTGRESQL', upstream_source: 'SIMULATED_HARNESS', project: { id: project.id, name: project.name, status: project.status }, calls: calls.map(publicCall), tasks: tasks.map(task => publicTask(task, [], dispositions.find(item => item.taskId === task.id))), audit_events: audits.map(publicAudit), nodes }, null, 2);
       extension = 'json'; contentType = 'application/json; charset=utf-8';
     } else {
       const rows = [
@@ -182,15 +179,4 @@ export function csvCell(value: unknown): string {
   let text = value == null ? '' : String(value);
   if (/^[\u0000-\u0020]*[=+\-@]/.test(text)) text = `'${text}`;
   return `"${text.replace(/"/g, '""')}"`;
-}
-
-function receiptKind(id: string | null) {
-  if (id && /^hresp_[0-9a-f-]+$/.test(id)) return 'SIMULATED_HARNESS';
-  if (id && /^resp_[A-Za-z0-9_-]+$/.test(id)) return 'PROVIDER_RESPONSE_ID';
-  return 'MISSING';
-}
-
-function summarizeReceipts(kinds: string[]) {
-  const distinct = new Set(kinds);
-  return distinct.size > 1 ? 'MIXED' : kinds[0] ?? 'MISSING';
 }

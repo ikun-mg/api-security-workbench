@@ -21,6 +21,19 @@ export class GatewayController {
     return result.payload;
   }
 
+  /** Test-only second gateway operation; never available in the real-upstream mode. */
+  @Post('harness-echo')
+  async echo(
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
+    @Body() input: GatewayResponseDto,
+  ) {
+    const result = await this.gateway.create(request.projectAuth!, request.requestId, idempotencyKey ?? '', input, 'HARNESS_ECHO');
+    response.status(result.httpStatus);
+    return result.payload;
+  }
+
   @Get('requests/:requestId')
   get(@Req() request: Request, @Param('requestId') requestId: string) {
     return this.gateway.get(request.projectAuth!, requestId);

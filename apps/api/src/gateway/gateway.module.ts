@@ -11,7 +11,6 @@ import {
 } from '../access/access.entities.js';
 import { ProjectsModule } from '../projects/projects.module.js';
 import { GatewayController } from './gateway.controller.js';
-import { HarnessEchoController } from './harness-echo.controller.js';
 import { GatewayService } from './gateway.service.js';
 import { AutomationModule } from '../automation/automation.module.js';
 
@@ -29,7 +28,7 @@ import { AutomationModule } from '../automation/automation.module.js';
       UpstreamCredentialEntity,
     ]),
   ],
-  controllers: process.env.UPSTREAM_MODE === 'harness' ? [GatewayController, HarnessEchoController] : [GatewayController],
+  controllers: [GatewayController],
   providers: [GatewayService],
 })
 export class GatewayModule {}

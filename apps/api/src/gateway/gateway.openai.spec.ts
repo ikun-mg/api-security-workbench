@@ -16,7 +16,7 @@ const masterKey = Buffer.alloc(32, 17).toString('base64');
 const fakeKey = ['sk', 'local-fake-credential-not-valid'].join('-');
 const input = { model: 'gpt-4.1-mini-2025-04-14', input: 'harmless course text', max_output_tokens: 32 };
 
-function fixture(options?: { target?: string; activeCredential?: boolean; duplicateCredential?: boolean }) {
+function fixture(options?: { target?: string; activeCredential?: boolean }) {
   vi.stubEnv('UPSTREAM_MODE', 'openai');
   vi.stubEnv('UPSTREAM_WF08_REF', 'WF08-LOCAL-FAKE');
   vi.stubEnv('CREDENTIAL_MASTER_KEY', masterKey);
@@ -40,12 +40,8 @@ function fixture(options?: { target?: string; activeCredential?: boolean; duplic
     async findOne(entity: unknown) {
       if (entity === PolicyVersionEntity) return { id: 'policy-a', version: 1, allowedEndpoint: '/v1/responses',
         allowedModel: input.model, maxInputChars: 100, maxRequestsPerMinute: 100, maxConcurrency: 10 };
-
+      if (entity === UpstreamCredentialEntity) return credential.supersededAt ? null : credential;
       throw new Error(`unexpected findOne ${String(entity)}`);
-    },
-    async find(entity: unknown) {
-      if (entity === UpstreamCredentialEntity) return credential.supersededAt ? [] : options?.duplicateCredential ? [credential, { ...credential, id: 'credential-b' }] : [credential];
-      throw new Error('unexpected repository');
     },
     async count(_entity: unknown, { where }: { where: { state?: unknown } }) {
       return rows.filter(row => !where.state || row.state === 'SENDING').length;
@@ -122,7 +118,7 @@ describe('OpenAI gateway path with isolated fake network', () => {
   });
 
   it('denies a non-approved target or missing current credential before any send', async () => {
-    for (const config of [{ target: 'https://other.example/v1' }, { activeCredential: false }, { duplicateCredential: true }]) {
+    for (const config of [{ target: 'https://other.example/v1' }, { activeCredential: false }]) {
       const f = fixture(config);
       const network = vi.fn();
       vi.stubGlobal('fetch', network);

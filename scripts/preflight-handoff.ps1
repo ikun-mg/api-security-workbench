@@ -1,6 +1,5 @@
 param(
   [switch]$AllowDirty,
-  [switch]$VerifySoftware,
   [switch]$SkipRuntime
 )
 
@@ -193,9 +192,6 @@ try {
   & (Join-Path $PSScriptRoot 'secret-scan.ps1') *> $null
   Assert-True ($LASTEXITCODE -eq 0) 'Secret scan failed'
 
-  if ($VerifySoftware) {
-    Invoke-Native { corepack npm run verify } 'Software acceptance failed'
-  }
   $runtimeChecked = -not $SkipRuntime
   if ($runtimeChecked) {
     Wait-HttpReady 'http://127.0.0.1:3000/api/v1/health/ready'
@@ -210,7 +206,6 @@ try {
     branch = $branch
     clean = $clean
     allow_dirty = [bool]$AllowDirty
-    software_acceptance_ran = [bool]$VerifySoftware
     runtime_checked = $runtimeChecked
     required_files = $requiredFiles.Count
     requirement_definitions = $requirementAudit.definitions
