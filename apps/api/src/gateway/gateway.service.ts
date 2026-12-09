@@ -105,6 +105,7 @@ export class GatewayService {
         }
         const request = await manager.findOneBy(GatewayRequestEntity, { id: existing.gatewayRequestId });
         if (!request) throw coded(HttpStatus.SERVICE_UNAVAILABLE, 'AUTHORITY_UNAVAILABLE', 'Authoritative request state is unavailable');
+        await this.auditCall(manager, request, entryRequestId, 'IDEMPOTENCY_REPLAY');
         await appendAdmissionEvent(manager, request, entryRequestId, 'IDEMPOTENCY_REPLAY');
         return { request, replay: true as const };
       }
@@ -181,6 +182,7 @@ export class GatewayService {
         errorCode: null,
       });
       await manager.save(request);
+      await this.auditCall(manager, request, entryRequestId, 'ADMITTED');
       await appendAdmissionEvent(manager, request, entryRequestId, 'ADMITTED', active + 1);
       await manager.save(
         manager.create(IdempotencyRecordEntity, {
@@ -309,6 +311,13 @@ export class GatewayService {
       }
       Object.assign(request, values, { state });
       return request;
+    });
+  }
+
+  private async auditCall(manager: EntityManager, request: GatewayRequestEntity, entryRequestId: string, action: 'ADMITTED' | 'IDEMPOTENCY_REPLAY') {
+    await manager.insert(AuditEventEntity, {
+      id: randomUUID(), projectId: request.projectId, actorUserId: null, requestId: entryRequestId,
+      action: 'GATEWAY_' + action, outcome: 'SUCCESS', resourceType: 'GATEWAY_REQUEST', resourceId: request.id, metadata: {},
     });
   }
 

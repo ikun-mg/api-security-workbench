@@ -112,6 +112,14 @@ describe('RuleEvaluation public aggregate report', () => {
     expect(wrapper.text()).toContain('不能据此反推具体样本');
   });
 
+  it('clears the parent session when authenticated search returns 401', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 401 })));
+    const wrapper = mount(RuleEvaluation, { props: { sessionToken: 'usr_' + 'x'.repeat(43), canRunDevelopmentSearch: true } });
+    await wrapper.get('[data-testid=run-development-search]').trigger('click');
+    await flushPromises();
+    expect(wrapper.emitted('session-expired')).toHaveLength(1);
+  });
+
   it('offers a development-only search to administrators and renders actual returned aggregates', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => searchReport() })));
     const wrapper = mount(RuleEvaluation, { props: { sessionToken: 'usr_' + 'x'.repeat(43), canRunDevelopmentSearch: true } });

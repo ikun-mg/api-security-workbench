@@ -30,7 +30,13 @@ await withIsolatedPostgres('call-evidence-', async db => {
     const call = await repo('GatewayRequest').save({ id: randomUUID(), requestId: randomUUID(), projectId: project.id,
       projectTokenId: token.id, policyVersionId: policy.id, policyVersion: 1, idempotencyKey: randomUUID(), requestDigest: 'a'.repeat(64),
       state: 'EXECUTION_CONFIRMED', model, maxOutputTokens: 8, upstreamResponseId });
+    const entry = randomUUID();
+    const audit = { actorUserId: owner.id, projectId: project.id, requestId: entry, resourceType: 'GATEWAY_REQUEST', action: 'GATEWAY_ADMITTED', outcome: 'SUCCESS', metadata: {} };
+    const linked = await repo('AuditEvent').save({ ...audit, id: randomUUID(), resourceId: call.id });
+    await repo('AuditEvent').save({ ...audit, id: randomUUID(), resourceId: randomUUID(), requestId: call.requestId });
     const detail = await service.callDetail(context, project.id, call.requestId, randomUUID());
+    assert.deepEqual(detail.audit_events.map(row => row.id), [linked.id]);
+    assert.equal(detail.audit_events[0].request_id, entry);
     assert.equal(detail.evidence_scope.upstream, expected);
     await checkScope(expected === 'SIMULATED_HARNESS' ? 'MIXED' : expected);
   }

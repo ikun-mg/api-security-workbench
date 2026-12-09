@@ -80,7 +80,10 @@ export class ObservabilityService {
     const dispositions = tasks.length ? await this.dispositions.find({ where: { taskId: In(tasks.map(task => task.id)) } }) : [];
     const [transitions, audits] = await Promise.all([
       this.transitions.find({ where: { projectId, gatewayRequestId: request.id }, order: { createdAt: 'ASC' } }),
-      this.audit.find({ where: { projectId, requestId }, order: { createdAt: 'ASC' } }),
+      this.audit.find({ where: [
+        { projectId, resourceType: 'GATEWAY_REQUEST', resourceId: request.id },
+        ...(tasks.length ? [{ projectId, resourceType: 'AUTOMATION_TASK', resourceId: In(tasks.map(task => task.id)) }] : []),
+      ], order: { createdAt: 'ASC' } }),
     ]);
     return {
       call: publicCall(request),

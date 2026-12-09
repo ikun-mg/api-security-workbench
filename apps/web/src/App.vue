@@ -67,13 +67,17 @@ const canManageTasks = computed(() => identity.value?.system_role === 'SYSTEM_AD
   identity.value?.memberships?.some(item => item.project_id === selectedProjectId.value && item.role === 'PROJECT_OWNER'));
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const session = token.value;
   const headers = new Headers(init.headers);
   headers.set('accept', 'application/json');
   if (token.value) headers.set('authorization', `Bearer ${token.value}`);
   if (init.body) headers.set('content-type', 'application/json');
   const response = await fetch(`/api/v1${path}`, { ...init, headers });
+  if (session && session === token.value && response.status === 401) expireSession();
   if (!response.ok) throw new ApiError(response.status, response.status === 401 ? '身份验证失败或会话已失效' : `请求失败（${response.status}）`);
-  return response.json() as Promise<T>;
+  const data: T = await response.json();
+  if (token.value !== session) throw new ApiError(401, '会话已变更');
+  return data;
 }
 
 async function checkApi(): Promise<void> {
@@ -192,16 +196,34 @@ async function refreshIdentityAndProjects(preferredProjectId?: string): Promise<
   } catch (caught) { error.value = caught instanceof Error ? caught.message : '项目刷新失败'; }
 }
 
-function expireSession(): void {
+function clearSessionState(): void {
   token.value = '';
+  email.value = '';
+  password.value = '';
+  otp.value = '';
   identity.value = null;
+  mfaEnrollment.value = null;
+  enrollmentCode.value = '';
   projects.value = [];
   selectedProjectId.value = '';
   overview.value = null;
   calls.value = [];
   tasks.value = [];
+  tasksAvailable.value = true;
   nodes.value = [];
   selectedCall.value = null;
+  dispositionTaskId.value = '';
+  dispositionDecision.value = 'CANCEL';
+  dispositionReason.value = '';
+  dispositionEvidence.value = '';
+  dispositionPassword.value = '';
+  dispositionOtp.value = '';
+  workspaceView.value = 'experiments';
+  loading.value = false;
+}
+
+function expireSession(): void {
+  clearSessionState();
   error.value = '会话已失效，请重新登录';
 }
 
@@ -214,11 +236,16 @@ async function showCall(requestId: string): Promise<void> {
 async function exportEvidence(format: 'json' | 'csv'): Promise<void> {
   error.value = '';
   try {
+    const session = token.value;
     const response = await fetch(`/api/v1/projects/${selectedProjectId.value}/evidence/export?format=${format}`, {
       headers: { authorization: `Bearer ${token.value}` },
     });
+    if (session !== token.value) return;
+    if (response.status === 401) { expireSession(); return; }
     if (!response.ok) throw new Error(`导出失败（${response.status}）`);
-    const url = URL.createObjectURL(await response.blob());
+    const blob = await response.blob();
+    if (session !== token.value) return;
+    const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
     link.download = `evidence-${selectedProjectId.value}.${format}`;
@@ -231,14 +258,7 @@ async function signOut(): Promise<void> {
   error.value = '';
   try { await request<{ revoked: boolean }>('/auth/logout', { method: 'POST' }); }
   catch (caught) { error.value = caught instanceof Error ? `${caught.message}；本地会话已清除` : '服务端退出失败；本地会话已清除'; }
-  finally {
-    token.value = '';
-    identity.value = null;
-    mfaEnrollment.value = null;
-    projects.value = [];
-    overview.value = null;
-    selectedCall.value = null;
-  }
+  finally { clearSessionState(); }
 }
 
 onMounted(checkApi);
@@ -311,7 +331,7 @@ onMounted(checkApi);
         </div>
 
         <div id="view-experiments" v-show="workspaceView === 'experiments'" class="workspace-view">
-        <RuleEvaluation :session-token="token" :can-run-development-search="identity?.system_role === 'SYSTEM_ADMIN'" />
+        <RuleEvaluation @session-expired="expireSession" :session-token="token" :can-run-development-search="identity?.system_role === 'SYSTEM_ADMIN'" />
         </div>
 
         <div id="view-online" v-show="workspaceView === 'online'" class="workspace-view">

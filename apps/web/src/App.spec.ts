@@ -142,6 +142,40 @@ describe('App evidence workbench', () => {
     expect(wrapper.find('form').exists()).toBe(true);
   });
 
+  it.each(['logout', '401'])('clears sensitive forms and project state on %s', async reason => {
+    confirmedAdmin = true;
+    manualTask = true;
+    const wrapper = mount(App);
+    const login = async () => {
+      await wrapper.get('input[type=email]').setValue('admin@example.test');
+      await wrapper.get('input[type=password]').setValue('fixture');
+      await wrapper.get('form').trigger('submit');
+      await flushPromises();
+    };
+    await login();
+    const openForm = async () => {
+      await wrapper.get('[aria-controls=view-evidence]').trigger('click');
+      await wrapper.findAll('button').find(button => button.text() === '人工处置')!.trigger('click');
+    };
+    await openForm();
+    await wrapper.get('.manual-form input[type=password]').setValue('fixture-private');
+    await wrapper.get('.manual-form input[inputmode=numeric]').setValue('123456');
+    if (reason === '401') {
+      taskFailure = 401;
+      await wrapper.findAll('button').find(button => button.text() === '刷新')!.trigger('click');
+    } else await wrapper.get('button.quiet').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('input[type=email]').exists()).toBe(true);
+    expect(wrapper.find('.manual-form').exists()).toBe(false);
+    expect(wrapper.text()).not.toContain('安全验证项目');
+    taskFailure = 0;
+    await login();
+    await openForm();
+    expect((wrapper.get('.manual-form input[type=password]').element as HTMLInputElement).value).toBe('');
+    expect((wrapper.get('.manual-form input[inputmode=numeric]').element as HTMLInputElement).value).toBe('');
+    wrapper.unmount();
+  });
+
   it('forces an administrator through MFA enrollment before loading projects', async () => {
     adminNeedsMfa = true;
     const wrapper = mount(App);

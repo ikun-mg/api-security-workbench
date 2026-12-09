@@ -3,6 +3,8 @@ import { computed, ref } from 'vue';
 import ScenarioStudio from './ScenarioStudio.vue';
 const props = withDefaults(defineProps<{ sessionToken?: string; canRunDevelopmentSearch?: boolean }>(), { sessionToken: '', canRunDevelopmentSearch: false });
 
+const emit = defineEmits<{ 'session-expired': [] }>();
+
 type Metrics = {
   tp: number; fp: number; tn: number; fn: number;
   recall: number | null; false_positive_rate: number | null; precision: number | null;
@@ -124,6 +126,7 @@ async function runDevelopmentSearch() {
     const response = await fetch('/api/v1/experiments/fixed-rule-search', {
       method: 'POST', cache: 'no-store', headers: { accept: 'application/json', authorization: `Bearer ${props.sessionToken}` },
     });
+    if (response.status === 401) emit('session-expired');
     if (!response.ok) throw new Error(response.status === 409 ? '已有一次开发搜索正在运行，请稍后再试。' : response.status === 401 ? '登录会话已失效，请重新登录。' : response.status === 403 ? '当前账号无系统管理员权限。' : `搜索未完成（${response.status}），请检查 API 运行状态后重试。`);
     const result: unknown = await response.json();
     if (!validSearchResult(result)) throw new Error('服务端返回内容不符合聚合结果白名单，已拒绝展示。');
