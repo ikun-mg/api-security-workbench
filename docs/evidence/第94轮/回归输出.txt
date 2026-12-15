@@ -1,0 +1,154 @@
+0f26f76 | Node v24.13.0 | Corepack npm 11.19.1 | isolated PostgreSQL 18.1
+corepack npm run typecheck exit=0
+corepack npm run test exit=0
+Tests  120 passed (120)
+Tests  4 passed (4)
+Tests  55 passed (55)
+ℹ tests 77
+ℹ pass 77
+ℹ fail 0
+ℹ skipped 0
+ℹ tests 18
+ℹ pass 18
+ℹ fail 0
+ℹ skipped 0
+corepack npm run build exit=0
+corepack npm run test:pg exit=0
+> api-security-control-system@0.1.0 pretest:pg
+> npm run build --workspace @secure-gateway/api
+
+
+> @secure-gateway/api@0.1.0 build
+> tsc -p tsconfig.build.json
+
+
+> api-security-control-system@0.1.0 test:pg
+> node scripts/verify-session-writeback.mjs && node scripts/verify-repeat-channel-recovery.mjs && node scripts/verify-openai-hold-recovery.mjs && node scripts/verify-interrupted-send.mjs && node scripts/verify-credential-rotation.mjs && node scripts/verify-call-evidence.mjs && node scripts/verify-owner-guard.mjs && node scripts/verify-mfa-throttle.mjs && node scripts/verify-probe-pause-race.mjs && node scripts/verify-window-revision.mjs
+
+{"postgres":"18.1","waitingWriteRejected":true,"revocationPreserved":true,"failedReauthRolledBack":true,"activeReauth":true,"logoutRejected":true,"disabledThenEnabledOldSessionRejected":true,"expiredRejected":true}
+{"level":"error","event":"automation_attempt_failed","task_type":"RECONCILE_CALL","detail":"reconcile_503"}
+{"level":"error","event":"automation_attempt_failed","task_type":"RECONCILE_CALL","detail":"reconcile_503"}
+{"level":"error","event":"automation_attempt_failed","task_type":"RECONCILE_CALL","detail":"reconcile_503"}
+{"level":"error","event":"automation_attempt_failed","task_type":"PROBE_UPSTREAM","detail":"probe_failed"}
+{"level":"error","event":"automation_attempt_failed","task_type":"RECONCILE_CALL","detail":"reconcile_503"}
+{"level":"error","event":"automation_attempt_failed","task_type":"RECONCILE_CALL","detail":"reconcile_503"}
+{"level":"error","event":"automation_attempt_failed","task_type":"RECONCILE_CALL","detail":"reconcile_503"}
+{"level":"error","event":"automation_attempt_failed","task_type":"PROBE_UPSTREAM","detail":"probe_failed"}
+{
+  "postgres": "18.1",
+  "cycles": [
+    {
+      "cycle": 1,
+      "project": "75a870e7-f369-4f12-9a1d-2d3a658cc485",
+      "failuresAtPause": 2,
+      "probeKey": "probe:75a870e7-f369-4f12-9a1d-2d3a658cc485:127fd5ec-ce92-41ac-84b1-fa233f6f2f84",
+      "probeAttempts": [
+        "RETRY",
+        "SUCCEEDED"
+      ],
+      "recoveryTask": "fa6c834b-7a0c-4f4c-9b0f-d1a573e9935f",
+      "readinessHttp": [
+        503,
+        200,
+        200
+      ],
+      "finalStatus": "ACTIVE",
+      "finalFailures": 0,
+      "restoredCallStatus": 200
+    },
+    {
+      "cycle": 2,
+      "project": "75a870e7-f369-4f12-9a1d-2d3a658cc485",
+      "failuresAtPause": 2,
+      "probeKey": "probe:75a870e7-f369-4f12-9a1d-2d3a658cc485:72545165-7a35-46af-9cab-a0a39a55b5d5",
+      "probeAttempts": [
+        "RETRY",
+        "SUCCEEDED"
+      ],
+      "recoveryTask": "a69b987d-d72c-492f-8b3e-4c3f4a92d2d3",
+      "readinessHttp": [
+        503,
+        200,
+        200
+      ],
+      "finalStatus": "ACTIVE",
+      "finalFailures": 0,
+      "restoredCallStatus": 200
+    }
+  ]
+}
+{
+  "postgres": "18.1",
+  "statuses": {
+    "noSession": 401,
+    "noRecentMfa": 403,
+    "owner": 404,
+    "outsider": 404,
+    "member": 404,
+    "auditor": 404,
+    "invalidEvidence": 400,
+    "fixedRuleRouteOnHold": 409,
+    "pendingReconciliation": 409,
+    "unknownHoldCause": 409,
+    "conflictingReplay": 409,
+    "alreadyActiveNewKey": 409,
+    "demotedReplay": 404,
+    "replayAfterNewHold": 201,
+    "otherModeOnHold": 409,
+    "ownerFixedRuleRelease": 201
+  },
+  "adminConcurrent": [
+    {
+      "http": 201,
+      "replay": false
+    },
+    {
+      "http": 201,
+      "replay": true
+    }
+  ],
+  "afterAdminRelease": "ACTIVE",
+  "otherProject": "MANUAL_HOLD",
+  "openAiActionRows": 1,
+  "successfulAudits": 1,
+  "deniedAudits": 5,
+  "upstreamAttempts": 0
+}
+{
+  "postgres": "18.1",
+  "maxConcurrency": 1,
+  "workerProcesses": 2,
+  "originalBefore": "SENDING",
+  "projectBlockedHttp": 429,
+  "originalAfter": "EXECUTION_UNKNOWN",
+  "recoveryAgeMs": 32022.983,
+  "migrationReappliedWithStrandedRow": true,
+  "originalReplayHttp": 202,
+  "newRequestHttp": 200,
+  "lateFinalizerState": "execution_unknown",
+  "upstreamReceipts": [
+    {
+      "method": "POST",
+      "path": "/v1/responses",
+      "clientId": "interrupted"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/responses",
+      "clientId": "replacement"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/responses",
+      "clientId": "late"
+    }
+  ],
+  "realUpstream": false
+}
+Migration "UniqueActiveCredential1761500000000" failed, error: could not create unique index "uq_upstream_credentials_active"
+{"postgres":"18.1","serialRotations":3,"concurrentRotationsPerProject":2,"oldCredentialInactive":true,"inactiveHistoryPreserved":true,"configurationFlagScoped":true,"concurrentDisableHttpStatus":404,"migrationUpDownUp":true,"ambiguousHistoryRejected":true,"concurrentDirectInsertWinners":1,"duplicateSqlState":"23505"}
+PostgreSQL receipt classification: detail, overview and exported rows agree
+PostgreSQL owner guard: downgrade, removal, stale reauth and concurrent transfer verified
+PostgreSQL MFA: both limits, concurrent one-use steps, audit and lock expiry verified
+PostgreSQL probe: concurrent fixed-rule pause preserved after healthy response
+PostgreSQL late outcome: fresh hash, closed adjacent pair, one action across concurrent workers

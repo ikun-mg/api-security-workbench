@@ -1,0 +1,236 @@
+{
+  "original": {
+    "before": {
+      "n": 365,
+      "short": 29,
+      "long": 0,
+      "union": 29
+    },
+    "after": {
+      "n": 365,
+      "short": 0,
+      "long": 0,
+      "union": 0
+    },
+    "long_flag_changes": 0,
+    "overload_delay_ms": [
+      [
+        "sustained-75",
+        0,
+        0
+      ],
+      [
+        "sustained-76",
+        0,
+        0
+      ],
+      [
+        "mixed-sustained",
+        0,
+        0
+      ],
+      [
+        "rise-from-normal",
+        0,
+        0
+      ]
+    ]
+  },
+  "two_batches": {
+    "spacing-59": {
+      "approved": {
+        "0": 12,
+        "1": 12
+      },
+      "ordinary_alerts_after_second": 15,
+      "adjusted_after_second": 0,
+      "legal": {
+        "n": 0,
+        "short": 0,
+        "long": 0,
+        "union": 0
+      }
+    },
+    "spacing-60": {
+      "approved": {
+        "0": 12,
+        "1": 12
+      },
+      "ordinary_alerts_after_second": 0,
+      "adjusted_after_second": 17,
+      "legal": {
+        "n": 100,
+        "short": 0,
+        "long": 0,
+        "union": 0
+      }
+    },
+    "spacing-61": {
+      "approved": {
+        "0": 12,
+        "1": 12
+      },
+      "ordinary_alerts_after_second": 0,
+      "adjusted_after_second": 17,
+      "legal": {
+        "n": 100,
+        "short": 0,
+        "long": 0,
+        "union": 0
+      }
+    },
+    "ordinary-burst": {
+      "approved": {
+        "0": 4,
+        "1": 8
+      },
+      "ordinary_alerts_after_second": 7,
+      "adjusted_after_second": 16,
+      "legal": {
+        "n": 0,
+        "short": 0,
+        "long": 0,
+        "union": 0
+      }
+    }
+  },
+  "new": {
+    "legal": {
+      "n": 947,
+      "short": 0,
+      "long": 0,
+      "union": 0
+    },
+    "approved": {
+      "1": 100,
+      "2": 100
+    },
+    "control_59": {
+      "short": 16,
+      "adjusted": 0
+    },
+    "overload_ms": [
+      [
+        "p1-10",
+        122000,
+        0
+      ],
+      [
+        "p1-11",
+        133125,
+        0
+      ],
+      [
+        "p1-12",
+        115600,
+        0
+      ]
+    ],
+    "cases": [
+      [
+        "p1-00",
+        "legal",
+        60000,
+        158,
+        110,
+        0
+      ],
+      [
+        "p1-01",
+        "legal",
+        61000,
+        152,
+        105,
+        0
+      ],
+      [
+        "p1-02",
+        "legal",
+        63200,
+        140,
+        97,
+        0
+      ],
+      [
+        "p1-03",
+        "legal",
+        60000,
+        155,
+        107,
+        0
+      ],
+      [
+        "p1-04",
+        "legal",
+        60100,
+        155,
+        108,
+        0
+      ],
+      [
+        "p1-05",
+        "legal",
+        65900,
+        143,
+        100,
+        0
+      ],
+      [
+        "p1-06",
+        "legal",
+        62000,
+        160,
+        112,
+        0
+      ],
+      [
+        "p1-07",
+        "legal",
+        60000,
+        151,
+        104,
+        0
+      ],
+      [
+        "p1-08",
+        "legal",
+        64500,
+        147,
+        104,
+        0
+      ],
+      [
+        "p1-09",
+        "spacing-control",
+        59000,
+        158,
+        0,
+        0
+      ],
+      [
+        "p1-10",
+        "sustained",
+        0,
+        261,
+        0,
+        0
+      ],
+      [
+        "p1-11",
+        "sustained",
+        0,
+        225,
+        0,
+        0
+      ],
+      [
+        "p1-12",
+        "sustained",
+        0,
+        306,
+        0,
+        0
+      ]
+    ]
+  }
+}
