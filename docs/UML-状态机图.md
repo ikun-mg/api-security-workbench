@@ -2,6 +2,8 @@
 
 ## 调用状态
 
+图中为状态机允许的路径。实际[网关准入](UML-核心业务流程图.md)拒绝时不新建调用行。新请求在同一事务登记前三步转换，成功响应保留 `EXECUTION_CONFIRMED`，不会立即追加 `CLOSED`。任务进入人工队列与调用进入 `MANUAL_REVIEW` 是两个独立的状态变化。
+
 ![调用状态机图](assets/uml/call-state.png)
 
 [查看 SVG 源图](assets/uml/调用状态机图.svg)

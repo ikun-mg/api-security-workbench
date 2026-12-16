@@ -12,7 +12,7 @@ UML 图用于把需求、架构、数据、接口、状态、部署和运行证�
 | [领域类图](UML-领域类图.md) | [PNG](assets/uml/domain-class.png) | 核心对象、服务和职责如何组织 | 代码模块、数据模型 |
 | [ER 图](UML-ER图.md) | [PNG](assets/uml/er.png) | 权威数据实体如何关联 | TypeORM 实体、迁移、数据模型 |
 | [组件图](UML-组件图.md) | [PNG](assets/uml/component.png) | Web、API、Worker、数据库和上游如何依赖 | 架构设计、Compose |
-| [核心业务流程图](UML-核心业务流程图.md) | [PNG](assets/uml/core-business-flow.png) | 一次调用如何从准入走到终态 | 网关契约、调用状态机 |
+| [核心业务流程图](UML-核心业务流程图.md) | [PNG](assets/uml/core-business-flow.png) | 封禁、幂等短路和新调用如何分流 | 网关契约、调用状态机 |
 | [系统架构部署图](UML-系统架构部署图.md) | [PNG](assets/uml/deployment.png) | 本地和三物理节点如何部署 | 多节点部署与运维 |
 | [安全调用与异常处置时序图](UML-安全调用与异常处置时序图.md) | [正常调用](assets/uml/gateway-normal-sequence.png) / [异常处置](assets/uml/gateway-exception-sequence.png) | 正常结果和执行未知如何交互 | 接口、网关、自动化设计 |
 | [自动化处置活动图](UML-自动化处置活动图.md) | [PNG](assets/uml/automation-activity.png) | Worker 的领取、核对、重试和人工门禁如何分支 | 自动化状态机 |
