@@ -29,19 +29,23 @@ classDiagram
   class ProjectToken {
     +UUID id
     +bytes tokenDigest
-    +TokenStatus status
+    +string status
     +datetime expiresAt
   }
   class PolicyVersion {
     +UUID id
     +int version
-    +json rules
+    +string allowedEndpoint
+    +string allowedModel
+    +int maxConcurrency
+    +int maxRequestsPerMinute
+    +int maxInputChars
   }
   class GatewayRequest {
     +UUID id
     +string requestId
     +string requestDigest
-    +CallStatus status
+    +GatewayState state
     +string upstreamResponseId
   }
   class ProjectApiBan {
@@ -54,7 +58,7 @@ classDiagram
   class OnlineRuleEvent {
     +UUID id
     +string operationKey
-    +EventKind kind
+    +OnlineRuleEventKind kind
     +UUID gatewayRequestId optional
     +UUID auditEventId optional
     +int gatewayInflight
@@ -63,7 +67,7 @@ classDiagram
   class OnlineRuleWindow {
     +UUID id
     +string ruleVersion
-    +WindowStatus status
+    +OnlineRuleWindowStatus status
     +string sourceHash
   }
   class OnlineObservationGap {
@@ -72,16 +76,17 @@ classDiagram
     +UUID newerWindowId
     +datetime fromInclusive
     +datetime untilExclusive
-    +GapStatus status
+    +string status
     +datetime detectedAt
   }
   class OnlineRuleAction {
     +UUID id
     +string operationKey
-    +ActionType actionType
+    +string actionType
     +UUID firstWindowId optional
     +UUID secondWindowId optional
-    +string sourceHashes
+    +string firstSourceHash optional
+    +string secondSourceHash optional
     +UUID actorUserId optional
     +string evidenceReference optional
   }
@@ -91,19 +96,20 @@ classDiagram
   }
   class CallTransition {
     +string operationId
-    +CallStatus fromStatus
-    +CallStatus toStatus
+    +GatewayState fromState optional
+    +GatewayState toState
   }
   class AutomationTask {
     +UUID id
-    +TaskType type
-    +TaskStatus status
+    +UUID gatewayRequestId optional
+    +string type
+    +AutomationTaskStatus status
     +datetime leaseExpiresAt
   }
   class AutomationAttempt {
     +int attemptNumber
     +string workerId
-    +AttemptResult result
+    +string outcome
   }
   class ManualDisposition {
     +DispositionDecision decision
@@ -120,8 +126,8 @@ classDiagram
     +bytes eventHash
   }
   class GatewayService {
-    +submit()
-    +getStatus()
+    +create()
+    +get()
   }
   class OnlineRuleWorker {
     +runOne()
@@ -131,9 +137,11 @@ classDiagram
     +resume()
   }
   class AutomationService {
-    +claimTask()
-    +reconcileCall()
-    +evaluateRecovery()
+    +runOne()
+    -claim()
+    -reconcile()
+    -probe()
+    -evaluateRecovery()
   }
   class ManualDispositionService {
     +dispose()
@@ -146,24 +154,24 @@ classDiagram
   Project "1" --> "0..*" PolicyVersion
   Project "1" --> "0..*" GatewayRequest
   Project "1" --> "0..*" ProjectApiBan
-  User "1" --> "0..*" ProjectApiBan : creates_or_revokes
+  User "1" --> "0..*" ProjectApiBan : creates
   Project "1" --> "0..*" OnlineRuleWindow
   Project "1" --> "0..*" OnlineObservationGap
   Project "1" --> "0..*" OnlineRuleAction
-  PolicyVersion "1" --> "0..*" OnlineRuleAction
-  OnlineRuleWindow "0..2" --> "0..1" OnlineRuleAction : pair_evidence
+  PolicyVersion "0..1" --> "0..*" OnlineRuleAction
+  OnlineRuleWindow "0..2" --> "0..*" OnlineRuleAction : pair_evidence
   OnlineRuleWindow "2" --> "0..*" OnlineObservationGap : real_anchors
   User "0..1" --> "0..*" OnlineRuleAction : human_recovery
-  Project "1" --> "1" ChannelState
+  Project "1" --> "0..1" ChannelState
   GatewayRequest "1" --> "0..1" IdempotencyRecord
   GatewayRequest "1" --> "1..*" CallTransition
-  GatewayRequest "1" --> "0..*" AutomationTask
+  GatewayRequest "0..1" --> "0..*" AutomationTask
   GatewayRequest "0..1" --> "0..*" OnlineRuleEvent : admission_or_replay_source
   AuditEvent "0..1" --> "0..1" OnlineRuleEvent : denial_audit_source
-  OnlineRuleWindow "1" --> "0..*" OnlineRuleEvent
+  OnlineRuleWindow "0..1" ..> "0..*" OnlineRuleEvent : projection
   AutomationTask "1" --> "0..*" AutomationAttempt
   AutomationTask "1" --> "0..1" ManualDisposition
-  Project "1" --> "0..*" AuditEvent
+  Project "0..1" --> "0..*" AuditEvent
   GatewayService ..> GatewayRequest
   GatewayService ..> ProjectApiBan : admission_check
   GatewayService ..> IdempotencyRecord
@@ -183,4 +191,4 @@ classDiagram
 
 ## 说明
 
-该图是领域视角而非自动生成的完整 TypeScript API。字段只保留决定安全与一致性的部分；实际列、索引和检查约束以 `access.entities.ts` 及迁移为准。第23轮观察实体仅在显式隔离模式验证，未提供在线告警、处置或 UI。服务依赖实体不表示控制器可绕过 Guard、事务内重授权或项目锁。
+字段和方法选自[实体定义](../apps/api/src/access/access.entities.ts)和对应服务。窗口由事件按项目、策略与分钟投影。自动暂停引用两个窗口，人工恢复不引用窗口。规则动作只对获准的受控 Harness 项目开放，默认关闭。服务依赖箭头不表示可以绕过授权。

@@ -17,14 +17,14 @@ stateDiagram-v2
   READY_TO_SEND --> CONFIRMED_NOT_EXECUTED: 发送前明确失败
   READY_TO_SEND --> SENDING: 先持久化发送边界
   SENDING --> EXECUTION_CONFIRMED: 可信执行结果
-  SENDING --> CONFIRMED_NOT_EXECUTED: 可信未执行证明
-  SENDING --> EXECUTION_UNKNOWN: 响应不确定 或 Worker 回收过期发送
-  EXECUTION_UNKNOWN --> EXECUTION_CONFIRMED: 自动核对成功
-  EXECUTION_UNKNOWN --> CONFIRMED_NOT_EXECUTED: 可信核对未执行
-  EXECUTION_UNKNOWN --> MANUAL_REVIEW: 自动证据不足
-  EXECUTION_CONFIRMED --> CLOSED
-  CONFIRMED_NOT_EXECUTED --> CLOSED
-  MANUAL_REVIEW --> CLOSED: 授权人工决定
+  SENDING --> CONFIRMED_NOT_EXECUTED: 明确未执行
+  SENDING --> EXECUTION_UNKNOWN: 结果不明或发送过期
+  EXECUTION_UNKNOWN --> EXECUTION_CONFIRMED: 只读核对成功
+  EXECUTION_UNKNOWN --> CONFIRMED_NOT_EXECUTED: 人工确认未执行
+  EXECUTION_UNKNOWN --> MANUAL_REVIEW: 人工确认执行或取消
+  EXECUTION_CONFIRMED --> CLOSED: 领域允许
+  CONFIRMED_NOT_EXECUTED --> CLOSED: 领域允许
+  MANUAL_REVIEW --> CLOSED: 人工确认执行
   CLOSED --> [*]
 ```
 
@@ -36,22 +36,21 @@ stateDiagram-v2
 
 ```mermaid
 stateDiagram-v2
-  [*] --> PENDING
-  PENDING --> RUNNING: 原子领取
-  PENDING --> CANCELLED
-  RUNNING --> SUCCEEDED
-  RUNNING --> RETRY_WAIT
-  RUNNING --> FAILED
-  RUNNING --> MANUAL_REQUIRED
-  RUNNING --> CANCELLED
+  [*] --> PENDING: 可自动处理
+  [*] --> MANUAL_REQUIRED: 未取得可信响应 ID
+  PENDING --> RUNNING: 领取
+  PENDING --> MANUAL_REQUIRED: 超过总期限
+  RUNNING --> RUNNING: 租约过期后接管
+  RUNNING --> RETRY_WAIT: 可重试的失败
   RETRY_WAIT --> RUNNING: 到期再领取
-  RETRY_WAIT --> FAILED
-  RETRY_WAIT --> MANUAL_REQUIRED
-  RETRY_WAIT --> CANCELLED
-  MANUAL_REQUIRED --> SUCCEEDED: 受控人工确认
-  MANUAL_REQUIRED --> FAILED: 受控人工结论
-  MANUAL_REQUIRED --> CANCELLED: 受控取消
+  RETRY_WAIT --> MANUAL_REQUIRED: 超过总期限
+  RUNNING --> MANUAL_REQUIRED: 不满足条件或到限
+  RUNNING --> SUCCEEDED: 处理完成
+  MANUAL_REQUIRED --> SUCCEEDED: 人工确认调用结论
+  MANUAL_REQUIRED --> CANCELLED: 人工取消
 ```
+
+任务和通道两图只画[自动化服务](../apps/api/src/automation/automation.service.ts)和人工入口实际写入的转换。`FAILED` 为任务保留值。取消任务不会自动恢复通道，转人工也不会自动改写调用状态。
 
 ## 项目调用通道状态
 
@@ -62,20 +61,14 @@ stateDiagram-v2
 ```mermaid
 stateDiagram-v2
   [*] --> ACTIVE
-  ACTIVE --> AUTO_PAUSED: 故障阈值 或 指定Harness双窗命中
-  ACTIVE --> MANUAL_HOLD: OpenAI 核对失败达到阈值
-  ACTIVE --> DISABLED: 管理员停用
-  AUTO_PAUSED --> PROBING: 有限探测
-  AUTO_PAUSED --> ACTIVE: 人工重新认证与留痕（仅固定规则暂停）
-  AUTO_PAUSED --> MANUAL_HOLD: 高风险/证据冲突
-  PROBING --> RECOVERING: 探活后持锁确认仍为普通探测
-  PROBING --> AUTO_PAUSED: 探测失败
-  PROBING --> MANUAL_HOLD
-  RECOVERING --> ACTIVE: 再次独立确认
-  RECOVERING --> AUTO_PAUSED: 恢复期失败
-  RECOVERING --> MANUAL_HOLD
-  MANUAL_HOLD --> ACTIVE: 故障来源匹配 系统管理员复验与审计
-  DISABLED --> ACTIVE: 管理员复验
+  ACTIVE --> AUTO_PAUSED: Harness 故障达阈值
+  ACTIVE --> AUTO_PAUSED: 受控项目相邻双窗命中
+  AUTO_PAUSED --> PROBING: 仅普通故障探测
+  PROBING --> RECOVERING: 就绪成功且持锁复核通过
+  RECOVERING --> ACTIVE: 独立任务再次确认就绪
+  AUTO_PAUSED --> ACTIVE: 仅规则暂停可人工解除
+  ACTIVE --> MANUAL_HOLD: OpenAI 故障达阈值
+  MANUAL_HOLD --> ACTIVE: 管理员按来源解除
 ```
 
-固定规则暂停仅对显式白名单的本地受控 Harness 项目启用，专用暂停来源禁止自动探测/恢复，人工恢复需近期 MFA 复验、理由、证据引用和审计。普通 `AUTO_PAUSED` 仍按既有受限探测路径。OpenAI 核对故障导致的人工冻结仅由系统管理员解除，其他目标转换以自动化状态机和需求追踪矩阵为准。
+`DISABLED` 为通道保留值。规则暂停禁止自动探活。探活或恢复评估失败时，任务重试或转人工，通道可能停在 `PROBING` 或 `RECOVERING`。详见[自动化状态机](自动化状态机.md)。

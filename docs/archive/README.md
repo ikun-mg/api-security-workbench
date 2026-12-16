@@ -14,6 +14,8 @@
 
 ## 已替代与已撤回内容
 
+[整理前的契约与图源](https://gitee.com/ru2754638329/cybersecurity-training/tree/84003dc75733d50247d53d3a54598b2a44004066/docs)保留按轮次追加的接口、数据模型、任务和窗口说明。现行行为从[主题目录](../README.md)查阅。
+
 - [ADR-001](../adr/ADR-001-技术栈与模块化单体.md) 的实现栈由 [ADR-006](../adr/ADR-006-TypeScript实现栈替代Java基线.md) 替代。[ADR-036](../adr/ADR-036-工作台信息分层与聚合可视化.md) 的布局由 [ADR-037](../adr/ADR-037-场景联动分析与聚焦讲解.md) 替代。两者均有仍有效的部分。
 - 第14轮双项目统一开发与互评标准随 [9467d61](https://gitee.com/ru2754638329/cybersecurity-training/commit/9467d61a7d252da71faa5f652c9636a6556a650e) 提交，计划和日志在 [0a763b8](https://gitee.com/ru2754638329/cybersecurity-training/commit/0a763b87a7005f81e8de87cd08e5a4c8d6b8af38) 移出工作树。现行互测材料见[双向对抗](../../对抗材料/README.md)。
 - 第88轮 [ff24e24](https://gitee.com/ru2754638329/cybersecurity-training/commit/ff24e24b90d3d440417cf32d8c19f5564566fa91) 由 [be26f6b](https://gitee.com/ru2754638329/cybersecurity-training/commit/be26f6bff90c767353f3f882ae1c7091d3afb46f) 整体撤回。保留 Git 记录，现行回归依据见[第93轮日志](../logs/第93轮-迭代日志.md)。
