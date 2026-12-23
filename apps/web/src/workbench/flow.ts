@@ -4,6 +4,7 @@ export type Flow = {
   project: { id: string; name: string; status: string };
   generated_at: string;
   recent_window_minutes: number;
+  traffic: Array<{ minute: string; admitted: number; denied: number | null }>;
   system: { database: string; migrations: number; harness: 'READY' | 'UNAVAILABLE' | 'NOT_USED'; upstream_mode: string; answered_by: string;
     nodes: Array<{ instance_id: string; role: string; last_seen_at: string; freshness: string }> };
   access: { members: number; active_tokens: number; policy_version: number | null; upstream_configured: boolean };

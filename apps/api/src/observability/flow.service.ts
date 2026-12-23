@@ -14,6 +14,7 @@ const SECURITY_ROLES = ['SYSTEM_ADMIN', 'PROJECT_OWNER', 'AUDITOR'];
 const SCENARIO_ROLES = ['SYSTEM_ADMIN', 'PROJECT_OWNER'];
 
 type CountRow = { key: string; total: string; recent: string };
+type MinuteRow = { minute: Date; total: string };
 type HarnessRecord = { testRunId?: unknown; endpoint?: unknown; createdAt?: unknown };
 
 /** One read model for the end-to-end workbench. It never changes calls, policies or channel state. */
@@ -43,13 +44,20 @@ export class FlowService {
       const [channel] = await manager.query<Array<{ status: string; last_reason: string | null; updated_at: Date }>>(
         'SELECT status,last_reason,updated_at FROM channel_states WHERE project_id=$1', [projectId]);
       const [migrations] = await manager.query<Array<{ total: string }>>('SELECT count(*) AS total FROM migrations');
-      const base = { now: clock.now, migrations: Number(migrations.total), access, calls, nodes, channel };
+      const admitted = await manager.query<MinuteRow[]>(`SELECT minute, count(r.request_id) AS total
+        FROM generate_series(date_trunc('minute',now())-interval '14 minutes', date_trunc('minute',now()), interval '1 minute') AS minute
+        LEFT JOIN gateway_requests r ON r.project_id=$1 AND r.created_at>=minute AND r.created_at<minute+interval '1 minute'
+        GROUP BY minute ORDER BY minute`, [projectId]);
+      const base = { admitted, now: clock.now, migrations: Number(migrations.total), access, calls, nodes, channel };
       if (!secure) return { ...base, security: null };
 
       const denials = await manager.query<CountRow[]>(`SELECT coalesce(metadata->>'code','UNKNOWN') AS key, count(*) AS total,
         count(*) FILTER (WHERE created_at > now()-interval '10 minutes') AS recent
         FROM audit_events WHERE project_id=$1 AND action='GATEWAY_REQUEST' AND outcome='DENIED'
         GROUP BY 1 ORDER BY count(*) DESC, 1`, [projectId]);
+      const denied = await manager.query<MinuteRow[]>(`SELECT date_trunc('minute',created_at) AS minute, count(*) AS total
+        FROM audit_events WHERE project_id=$1 AND action='GATEWAY_REQUEST' AND outcome='DENIED'
+        AND created_at>=date_trunc('minute',now())-interval '14 minutes' GROUP BY 1`, [projectId]);
       const [audit] = await manager.query<Array<{ total: string; replays: string; recent_replays: string }>>(`SELECT count(*) AS total,
         count(*) FILTER (WHERE action='GATEWAY_IDEMPOTENCY_REPLAY') AS replays,
         count(*) FILTER (WHERE action='GATEWAY_IDEMPOTENCY_REPLAY' AND created_at > now()-interval '10 minutes') AS recent_replays
@@ -69,13 +77,15 @@ export class FlowService {
       const [policy] = await manager.query<Array<{ version: number; max_requests_per_minute: number; max_concurrency: number; max_input_chars: number }>>(
         `SELECT version,max_requests_per_minute,max_concurrency,max_input_chars FROM policy_versions
          WHERE project_id=$1 ORDER BY version DESC LIMIT 1`, [projectId]);
-      return { ...base, security: { policy: policy ?? null, denials, audit, events, tasks, bans, windows } };
+      return { ...base, security: { denied, policy: policy ?? null, denials, audit, events, tasks, bans, windows } };
     });
     const security = data.security;
+    const deniedAt = new Map(security?.denied.map(row => [row.minute.getTime(), Number(row.total)]));
     return {
       project: { id: project.id, name: project.name, status: project.status },
       generated_at: data.now,
       recent_window_minutes: 10,
+      traffic: data.admitted.map(row => ({ minute: row.minute, admitted: Number(row.total), denied: security ? deniedAt.get(row.minute.getTime()) ?? 0 : null })),
       system: {
         database: 'CONNECTED',
         migrations: data.migrations,

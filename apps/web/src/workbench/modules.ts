@@ -5,7 +5,7 @@ export type ModuleRow = { code: string; name: string; duty: string; level: Level
   facts: Array<{ label: string; value: string }>; links: Array<{ target: Target; label: string }>; unmonitored?: string };
 
 const DEFINITIONS: Array<Pick<ModuleRow, 'code' | 'name' | 'duty' | 'links' | 'unmonitored'>> = [
-  { code: 'P01', name: '项目与成员', duty: '角色与项目隔离', links: [{ target: 'access', label: '管理' }] },
+  { code: 'P01', name: '项目与成员', duty: '角色隔离', links: [{ target: 'access', label: '管理' }] },
   { code: 'P02', name: '上游服务', duty: '受控上游与密钥保护', links: [{ target: 'access', label: '配置' }] },
   { code: 'P03', name: '凭据与策略', duty: '令牌、频率、并发和输入上限', links: [{ target: 'access', label: '管理' }] },
   { code: 'P04', name: '安全调用网关', duty: '校验、转发和重放控制', links: [{ target: 'gateway', label: '发送请求' }, { target: 'evidence', label: '调用记录' }] },
@@ -40,7 +40,7 @@ function describe(flow: Flow): Record<string, State> {
       facts: [fact('项目', project.status === 'ACTIVE' ? '启用' : '停用'), fact('成员', access.members)] },
     P02: { level: system.harness === 'UNAVAILABLE' ? 'blocked' : access.upstream_configured ? 'ok' : 'attention',
       reason: system.harness === 'UNAVAILABLE' ? '模拟上游未响应' : access.upstream_configured ? '' : '尚未配置上游',
-      facts: [fact('类型', system.upstream_mode === 'harness' ? '模拟上游' : system.upstream_mode), fact('模拟上游', harness)] },
+      facts: [fact('类型', system.upstream_mode === 'harness' ? '模拟上游' : system.upstream_mode), fact('状态', harness), fact('已执行', of(calls, 'EXECUTION_CONFIRMED'))] },
     P03: { level: missingCredential ? 'attention' : 'ok', reason: missingCredential,
       facts: [fact('有效令牌', access.active_tokens), fact('策略', access.policy_version === null ? '无' : `v${access.policy_version}`),
         ...(gateway?.policy ? [fact('每分钟上限', gateway.policy.max_requests_per_minute)] : [])] },

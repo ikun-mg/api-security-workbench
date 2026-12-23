@@ -2,6 +2,7 @@ import type { Flow } from './flow';
 
 export function sampleFlow(overrides: Partial<Flow> = {}): Flow {
   return { project: { id: 'p', name: '安全验证项目', status: 'ACTIVE' }, generated_at: '2026-12-23T00:00:00.000Z', recent_window_minutes: 10,
+    traffic: [{ minute: '2026-12-23T00:00:00.000Z', admitted: 3, denied: 1 }],
     system: { database: 'CONNECTED', migrations: 19, harness: 'READY', upstream_mode: 'harness', answered_by: 'api-1', nodes: [] },
     access: { members: 1, active_tokens: 1, policy_version: 1, upstream_configured: true },
     calls: [{ key: 'EXECUTION_CONFIRMED', total: 3, recent: 1 }],

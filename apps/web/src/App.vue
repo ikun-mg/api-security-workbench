@@ -8,6 +8,8 @@ import GatewayConsole from './components/GatewayConsole.vue';
 import CallTimeline from './components/CallTimeline.vue';
 import ChannelControl from './components/ChannelControl.vue';
 import ModuleOverview from './components/ModuleOverview.vue';
+import RecentEvents from './components/RecentEvents.vue';
+import RequestOutcomes from './components/RequestOutcomes.vue';
 import { buildModules, type Target } from './workbench/modules';
 import { buildStages, channelLabel, flowSignature, STAGE_NAMES, type Flow, type StageId } from './workbench/flow';
 
@@ -43,7 +45,7 @@ const STAGE_HELP: Record<StageId, string> = {
   audit: '按哈希链排列的审计事件，可导出为运行证据。',
 };
 const workspaceViews = [
-  { id: 'modules', label: '模块总览', description: '所有功能模块的实时状态，每 3 秒更新。',
+  { id: 'modules', label: '模块总览', description: '系统如何运转，以及每个模块现在的状态。',
     icon: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z' },
   { id: 'flow', label: '全流程工作台', description: '',
     icon: 'M4 6h5v5H4zM15 6h5v5h-5zM9 8.5h6M17.5 11v3.5a2 2 0 0 1-2 2H9M9 14v5H4v-5z' },
@@ -422,13 +424,14 @@ onBeforeUnmount(() => clearInterval(flowTimer));
         <header class="page-header">
           <div>
             <h2 class="page-title">{{ pageTitle }}</h2>
-            <p class="page-desc">{{ pageDescription }}</p>
+            <p v-if="workspaceView !== 'modules'" class="page-desc">{{ pageDescription }}</p>
           </div>
           <div class="page-actions"><button type="button" @click="loadWorkspace">刷新</button><button type="button" @click="exportEvidence('json')">导出 JSON</button><button type="button" @click="exportEvidence('csv')">导出 CSV</button></div>
         </header>
 
         <div id="view-modules" v-show="workspaceView === 'modules'" class="workspace-view">
-          <ModuleOverview :modules="modules" :updated-at="flow?.generated_at ?? null" @open="openTarget" />
+          <ModuleOverview :modules="modules" :traffic="flow?.traffic ?? []" :updated-at="flow?.generated_at ?? null" @open="openTarget" />
+          <div v-if="flow" class="overview-lower"><RequestOutcomes :flow="flow" /><RecentEvents :events="flow.audit?.events ?? null" @open="openStage('audit')" /></div>
         </div>
 
         <div id="view-access" v-show="workspaceView === 'flow' && stage === 'access'" class="workspace-view">
