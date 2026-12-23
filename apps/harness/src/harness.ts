@@ -8,6 +8,9 @@ export type HarnessStage =
   | 'response_started'
   | 'response_completed';
 
+export const HARNESS_SCENARIOS = ['timeout_after_execution', 'timeout_without_response_id', 'reject_before_execution'] as const;
+export type HarnessScenario = typeof HARNESS_SCENARIOS[number];
+
 export interface HarnessRecord {
   id: string;
   testRunId: string;
@@ -32,7 +35,7 @@ export interface HarnessResponse {
 export class HarnessStore {
   private readonly records = new Map<string, HarnessRecord>();
   private readonly responses = new Map<string, HarnessResponse>();
-  private readonly scenarios = new Map<string, 'timeout_after_execution' | 'timeout_without_response_id'>();
+  private readonly scenarios = new Map<string, HarnessScenario>();
   private ready = true;
 
   isReady(): boolean { return this.ready; }
@@ -93,11 +96,11 @@ export class HarnessStore {
     return [...this.records.values()].filter((record) => record.clientRequestId === clientRequestId);
   }
 
-  setScenario(clientRequestId: string, scenario: 'timeout_after_execution' | 'timeout_without_response_id'): void {
+  setScenario(clientRequestId: string, scenario: HarnessScenario): void {
     this.scenarios.set(clientRequestId, scenario);
   }
 
-  takeScenario(clientRequestId?: string): 'timeout_after_execution' | 'timeout_without_response_id' | undefined {
+  takeScenario(clientRequestId?: string): HarnessScenario | undefined {
     if (!clientRequestId) return undefined;
     const scenario = this.scenarios.get(clientRequestId);
     this.scenarios.delete(clientRequestId);

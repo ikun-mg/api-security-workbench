@@ -23,6 +23,7 @@ const emit = defineEmits<{
   'identity-changed': [];
   'session-expired': [];
   'enroll-mfa': [];
+  'token-issued': [token: string];
 }>();
 
 const isAdmin = computed(() => props.systemRole === 'SYSTEM_ADMIN');
@@ -250,21 +251,25 @@ async function probeHarness(): Promise<void> {
 async function issueToken(): Promise<void> {
   if (!canManage.value) return;
   await perform(async () => {
+    const startedFor = props.projectId;
     const issued = await api<IssuedToken>(`${base.value}/tokens`, { method: 'POST', body: JSON.stringify({
       name: tokenName.value, expires_at: new Date(tokenExpiry.value).toISOString(),
     }) });
     tokenName.value = '';
     oneTimeToken.value = issued;
+    if (startedFor === props.projectId) emit('token-issued', issued.token);
   }, { reauth: true, message: '令牌已签发，仅在下方展示这一次' });
 }
 
 async function rotateToken(row: ProjectToken): Promise<void> {
   if (!canManage.value || !confirmAction(`轮换 ${row.name}？旧令牌会立即撤销。`)) return;
   await perform(async () => {
+    const startedFor = props.projectId;
     const issued = await api<IssuedToken>(`${base.value}/tokens/${row.id}/rotate`, { method: 'POST', body: JSON.stringify({
       name: `${row.name}-rotated`, expires_at: new Date(tokenExpiry.value).toISOString(),
     }) });
     oneTimeToken.value = issued;
+    if (startedFor === props.projectId) emit('token-issued', issued.token);
   }, { reauth: true, message: '令牌已轮换，新令牌仅展示这一次' });
 }
 

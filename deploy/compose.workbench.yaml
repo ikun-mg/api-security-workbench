@@ -1,0 +1,30 @@
+# Independent local stack for the end-to-end workbench. Start it with scripts/start-workbench.mjs.
+# Own project name, volume and port: it never touches the main demonstration stack.
+name: api-security-workbench
+
+x-workbench: &workbench
+  NODE_ENV: development
+  CORS_ORIGINS: http://127.0.0.1:18090
+  DATABASE_URL: postgresql://gateway:gateway-local-only@postgres:5432/gateway
+  JWT_SECRET: ${JWT_SECRET:?run scripts/start-workbench.mjs}
+  TOKEN_PEPPER: ${TOKEN_PEPPER:?run scripts/start-workbench.mjs}
+  CREDENTIAL_MASTER_KEY: ${CREDENTIAL_MASTER_KEY:?run scripts/start-workbench.mjs}
+  HARNESS_CONTROL_TOKEN: ${HARNESS_CONTROL_TOKEN:?run scripts/start-workbench.mjs}
+  ALLOW_INSECURE_LOCAL_DEFAULTS: "false"
+  ONLINE_RULE_MODE: observe
+  ONLINE_RULE_ACTION_MODE: controlled-harness-auto-pause
+  ONLINE_RULE_HARNESS_PROJECT_ID: ${WORKBENCH_PROJECT_ID:?run scripts/start-workbench.mjs}
+
+services:
+  api:
+    image: api-security-workbench-api:latest
+    environment: *workbench
+  worker:
+    image: api-security-workbench-api:latest
+    environment: *workbench
+  migrate:
+    image: api-security-workbench-api:latest
+    environment: *workbench
+  web:
+    ports: !override
+      - "127.0.0.1:18090:8080"

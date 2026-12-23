@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
-import { HarnessStore } from './harness.js';
+import { HARNESS_SCENARIOS, HarnessStore, type HarnessScenario } from './harness.js';
 
 const host = process.env.HARNESS_HOST ?? '127.0.0.1';
 const port = Number(process.env.HARNESS_PORT ?? 4100);
@@ -59,10 +59,14 @@ const server = createServer(async (request, response) => {
       if (typeof body.input !== 'string' || body.input.length < 1) {
         return send(response, 400, { error: 'input must be non-empty text' });
       }
+      const scenario = store.takeScenario(clientRequestId);
+      if (scenario === 'reject_before_execution') {
+        // Received but explicitly not executed: no result is stored and no response ID is issued.
+        return send(response, 503, { error: 'simulated_rejection' });
+      }
       store.stage(record, 'execution_accepted');
       const result = store.complete(record, body.input);
       store.stage(record, 'execution_completed');
-      const scenario = store.takeScenario(clientRequestId);
       if (scenario === 'timeout_after_execution') {
         response.writeHead(200, {
           'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store',
@@ -120,10 +124,10 @@ const server = createServer(async (request, response) => {
         return send(response, 401, { error: 'control_auth_required' });
       }
       const body = await readJson(request);
-      if (body.scenario !== 'timeout_after_execution' && body.scenario !== 'timeout_without_response_id') {
+      if (!HARNESS_SCENARIOS.includes(body.scenario as HarnessScenario)) {
         return send(response, 400, { error: 'unsupported_scenario' });
       }
-      store.setScenario(scenarioMatch[1], body.scenario);
+      store.setScenario(scenarioMatch[1], body.scenario as HarnessScenario);
       return send(response, 200, { configured: true, client_request_id: scenarioMatch[1] });
     }
 

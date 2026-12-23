@@ -147,7 +147,8 @@ export class ObservabilityService {
     return { body, extension, contentType, digest };
   }
 
-  private async authorize(context: AuthContext, projectId: string, requestId: string, securityOnly: boolean): Promise<{ project: ProjectEntity; role: ProjectRole | 'SYSTEM_ADMIN' }> {
+  /** Shared project read boundary; also used by the flow workbench. */
+  async authorize(context: AuthContext, projectId: string, requestId: string, securityOnly: boolean): Promise<{ project: ProjectEntity; role: ProjectRole | 'SYSTEM_ADMIN' }> {
     const project = await this.projects.findOneBy({ id: projectId });
     if (!project) throw new NotFoundException('Resource not found');
     if (context.user.systemRole === 'SYSTEM_ADMIN') return { project, role: 'SYSTEM_ADMIN' };

@@ -51,8 +51,9 @@ HS 编号定义验证目标。第 5 节列出服务实际支持的故障注入�
 | --- | --- | --- |
 | `timeout_after_execution` | 完成执行后先发送含可信响应 ID 的头，再延迟正文 | 网关可用该 ID 核对原响应 |
 | `timeout_without_response_id` | 完成执行后延迟发送响应头 | 没有可信 ID 时直接转人工 |
+| `reject_before_execution` | 收到请求后返回 503，不执行、不签发响应 ID | 网关记为确认未执行，返回 502 `HTTP_503` |
 
-`PUT /_control/scenarios/{client_request_id}` 只接受以上两种场景，按客户端关联号消费一次。`PUT /_control/readiness` 单独切换就绪状态。延迟响应不等同于真实断连或长期查询冲突。
+`PUT /_control/scenarios/{client_request_id}` 只接受表内场景，按客户端关联号消费一次。`PUT /_control/readiness` 单独切换就绪状态。延迟响应不等同于真实断连或长期查询冲突。
 
 ## 6. 控制面安全
 

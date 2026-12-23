@@ -38,7 +38,7 @@ type WindowResponse = { mode: 'DISABLED' | 'OBSERVE'; source: string; as_of: str
     first_window_id: string | null; second_window_id: string | null; created_at: string } | null;
   items: WindowRow[] };
 
-const props = defineProps<{ sessionToken: string; projectId: string; systemRole: string; projectRole: string | null }>();
+const props = defineProps<{ sessionToken: string; projectId: string; systemRole: string; projectRole: string | null; refreshKey?: string }>();
 const emit = defineEmits<{ 'session-expired': [] }>();
 const canRead = computed(() => props.systemRole === 'SYSTEM_ADMIN' ||
   props.projectRole === 'PROJECT_OWNER' || props.projectRole === 'AUDITOR');
@@ -85,7 +85,7 @@ async function load(): Promise<void> {
   } finally { if (current === generation) busy.value = false; }
 }
 
-watch(() => [props.sessionToken, props.projectId, props.systemRole, props.projectRole], () => { void load(); }, { immediate: true });
+watch(() => [props.sessionToken, props.projectId, props.systemRole, props.projectRole, props.refreshKey], () => { void load(); }, { immediate: true });
 
 function statusLabel(status: string): string {
   return ({ OPEN: '待评估', COMPLETE: '字段完整', INSUFFICIENT_EVIDENCE: '证据不足', LATE_REVISION: '原结论失效' } as Record<string, string>)[status] ?? '未知状态';

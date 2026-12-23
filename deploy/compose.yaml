@@ -44,6 +44,7 @@ services:
       LOGIN_BLOCK_SECONDS: 300
       UPSTREAM_MODE: harness
       HARNESS_BASE_URL: http://harness:4100
+      HARNESS_CONTROL_TOKEN: ${HARNESS_CONTROL_TOKEN:-local-compose-control-token}
       FIXED_RULE_SEARCH_ENABLED: "true"
     depends_on:
       postgres:

@@ -21,6 +21,8 @@ export interface Environment {
   loginBlockSeconds: number;
   upstreamMode: 'disabled' | 'harness' | 'openai';
   harnessBaseUrl?: string;
+  /** Test Harness only: lets the workbench read receipts and arm one-shot faults. */
+  harnessControlToken?: string;
   upstreamWf08Ref?: string;
   onlineRuleMode: 'disabled' | 'observe';
   onlineRuleActionMode: 'disabled' | 'controlled-harness-auto-pause';
@@ -197,6 +199,7 @@ export function getEnvironment(): Environment {
     loginBlockSeconds: Number(process.env.LOGIN_BLOCK_SECONDS ?? 300),
     upstreamMode: (process.env.UPSTREAM_MODE ?? 'disabled') as 'disabled' | 'harness' | 'openai',
     harnessBaseUrl: process.env.HARNESS_BASE_URL,
+    harnessControlToken: process.env.HARNESS_CONTROL_TOKEN || undefined,
     upstreamWf08Ref: process.env.UPSTREAM_WF08_REF,
     onlineRuleMode: (process.env.ONLINE_RULE_MODE ?? 'disabled') as 'disabled' | 'observe',
     onlineRuleActionMode: (process.env.ONLINE_RULE_ACTION_MODE ?? 'disabled') as 'disabled' | 'controlled-harness-auto-pause',

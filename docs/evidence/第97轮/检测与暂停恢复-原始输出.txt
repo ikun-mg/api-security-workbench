@@ -1,0 +1,11 @@
+3s normal 符合预期 返回码 200 200 原因码 — — 上游累计收到 1 次 1 次
+17s normal 符合预期（该接口正在封禁） 返回码 403 403 原因码 API_TEMP_BANNED API_TEMP_BANNED 上游累计收到 0 次 0 次
+18s normal 符合预期 返回码 200 200 原因码 — — 上游累计收到 1 次 1 次
+23s normal 符合预期 返回码 200 200 原因码 — — 上游累计收到 1 次 1 次
+23s batch start
+73s 故障与重试流量 32/32 已执行 16 HTTP_503 8 返回原结果 8 []
+255s AUTO PAUSED
+257s normal 符合预期（通道已暂停） 返回码 503 503 原因码 CHANNEL_PAUSED CHANNEL_PAUSED 上游累计收到 0 次 0 次
+258s RESUMED
+259s normal 符合预期 返回码 200 200 原因码 — — 上游累计收到 1 次 1 次
+260s done

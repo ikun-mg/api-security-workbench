@@ -1,8 +1,15 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import ProjectManagement from './components/ProjectManagement.vue';
 import RuleEvaluation from './components/RuleEvaluation.vue';
 import OnlineRuleWindows from './components/OnlineRuleWindows.vue';
+import FlowRail from './components/FlowRail.vue';
+import GatewayConsole from './components/GatewayConsole.vue';
+import CallTimeline from './components/CallTimeline.vue';
+import ChannelControl from './components/ChannelControl.vue';
+import ModuleOverview from './components/ModuleOverview.vue';
+import { buildModules, type Target } from './workbench/modules';
+import { buildStages, channelLabel, flowSignature, STAGE_NAMES, type Flow, type StageId } from './workbench/flow';
 
 type Project = { id: string; name: string; slug: string; status: string };
 type Call = { id: string; request_id: string; state: string; model: string; error_code: string | null; created_at: string };
@@ -25,23 +32,52 @@ const enrollmentCode = ref('');
 const identity = ref<Identity | null>(null);
 const projects = ref<Project[]>([]);
 const selectedProjectId = ref('');
-const workspaceView = ref('experiments');
+const workspaceView = ref('modules');
+const stage = ref<StageId>('gateway');
+const STAGE_HELP: Record<StageId, string> = {
+  access: '项目成员、上游凭据、项目令牌、调用策略和接口封禁。敏感操作需要近期复验。',
+  gateway: '用真实网关发送正常、违规或上游异常的请求，查看它停在哪一关。',
+  evidence: '每次调用的执行状态。选中一条可看到从准入到处置的完整时间线。',
+  online: '网关按分钟汇总的观察窗口和固定规则判定，读取时按来源重新核验。',
+  disposition: '自动核对任务、人工处置，以及通道暂停与恢复。',
+  audit: '按哈希链排列的审计事件，可导出为运行证据。',
+};
 const workspaceViews = [
-  { id: 'experiments', label: '实验分析', caption: '固定规则 · 五类场景', description: '固定规则在五类合成场景上的离线回放结果：检出、误报、漏报与版本对比。',
+  { id: 'modules', label: '模块总览', description: '所有功能模块的实时状态，每 3 秒更新。',
+    icon: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z' },
+  { id: 'flow', label: '全流程工作台', description: '',
+    icon: 'M4 6h5v5H4zM15 6h5v5h-5zM9 8.5h6M17.5 11v3.5a2 2 0 0 1-2 2H9M9 14v5H4v-5z' },
+  { id: 'experiments', label: '实验数据', description: '固定规则在五类合成场景上的离线回放结果：检出、误报、漏报与版本对比。',
     icon: 'M9 3h6M10 3v6l-5.5 9.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3M7.5 15h9' },
-  { id: 'evidence', label: '调用与任务', caption: '网关记录与执行状态', description: '网关调用记录、自动任务执行状态与运行节点心跳，可导出为运行证据。',
+  { id: 'system', label: '运行节点', description: '各运行实例的角色和最近心跳。',
     icon: 'M3 12h4l3-8 4 16 3-8h4' },
-  { id: 'online', label: '在线观察', caption: '权威窗口与来源核验', description: '网关在线观察窗口与固定规则判定快照，读取时按权威来源核验。',
-    icon: 'M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z' },
-  { id: 'settings', label: '项目设置', caption: '成员、凭据与策略', description: '项目成员、上游凭据、项目令牌与调用策略版本管理；敏感操作需要近期复验。',
-    icon: 'M4 7h9M17 7h3M15 5v4M4 17h3M11 17h9M9 15v4M4 12h13M20 12h0' },
 ];
+const FLOW_POLL_MS = 3_000;
+const flow = ref<Flow | null>(null);
+const flowError = ref('');
+const projectToken = ref('');
+const modules = computed(() => buildModules(flow.value));
+const stages = computed(() => buildStages(flow.value));
+const onlineRefreshKey = computed(() => flow.value?.detection ? `${flow.value.detection.windows}:${flow.value.detection.matched}:${flow.value.channel.status}` : undefined);
+const liveNodes = computed<NodeRow[]>(() => flow.value?.system.nodes ?? nodes.value);
+const systemItems = computed(() => {
+  const system = flow.value?.system;
+  const online = (role: string) => system?.nodes.filter(node => node.role === role && node.freshness === 'CURRENT').length ?? 0;
+  const level = (good: boolean) => !system ? 'checking' : good ? 'online' : 'offline';
+  return [
+    { name: '网关', state: level(online('api') > 0), text: `${online('api')} 个在线` },
+    { name: '后台任务', state: level(online('worker') > 0), text: `${online('worker')} 个在线` },
+    { name: '数据库', state: level(system?.database === 'CONNECTED'), text: system ? '已连接' : '未知' },
+    { name: '模拟上游', state: level(system?.harness === 'READY'), text: ({ READY: '就绪', UNAVAILABLE: '未响应', NOT_USED: '未使用' })[system?.harness ?? 'NOT_USED'] },
+  ];
+});
 const overview = ref<Overview | null>(null);
 const calls = ref<Call[]>([]);
 const tasks = ref<Task[]>([]);
 const tasksAvailable = ref(true);
 const nodes = ref<NodeRow[]>([]);
 const selectedCall = ref<Record<string, unknown> | null>(null);
+const selectedCallId = ref('');
 const loading = ref(false);
 const error = ref('');
 const apiState = ref<'checking' | 'online' | 'offline'>('checking');
@@ -63,6 +99,8 @@ const roleLabel = computed(() => {
   return ({ PROJECT_OWNER: '项目负责人', PROJECT_MEMBER: '项目成员', AUDITOR: '审计员' } as Record<string, string>)[selectedProjectRole.value ?? ''] ?? '已登录';
 });
 const selectedProjectRole = computed(() => identity.value?.memberships?.find(item => item.project_id === selectedProjectId.value)?.role ?? null);
+const pageTitle = computed(() => workspaceView.value === 'flow' ? STAGE_NAMES[stage.value] : currentView.value.label);
+const pageDescription = computed(() => workspaceView.value === 'flow' ? STAGE_HELP[stage.value] : currentView.value.description);
 const canManageTasks = computed(() => identity.value?.system_role === 'SYSTEM_ADMIN' ||
   identity.value?.memberships?.some(item => item.project_id === selectedProjectId.value && item.role === 'PROJECT_OWNER'));
 
@@ -160,6 +198,7 @@ async function loadWorkspace(): Promise<void> {
   loading.value = true;
   error.value = '';
   selectedCall.value = null;
+  selectedCallId.value = '';
   overview.value = null;
   calls.value = [];
   tasks.value = [];
@@ -183,7 +222,63 @@ async function loadWorkspace(): Promise<void> {
     nodes.value = nodesResult.items;
   } catch (caught) { if (selectedProjectId.value === projectId) error.value = caught instanceof Error ? caught.message : '证据数据加载失败'; }
   finally { if (selectedProjectId.value === projectId) loading.value = false; }
+  void loadFlow();
 }
+
+let flowTimer: ReturnType<typeof setInterval> | undefined;
+let flowBusy = false;
+let signature = '';
+
+/** Live read model. Failures stay local to the rail so existing evidence remains usable on older deployments. */
+async function loadFlow(): Promise<void> {
+  const projectId = selectedProjectId.value;
+  if (!token.value || !projectId || flowBusy) return;
+  flowBusy = true;
+  try {
+    const next = await request<Flow>(`/projects/${projectId}/observability/flow`, { cache: 'no-store' });
+    if (selectedProjectId.value !== projectId) return;
+    flow.value = next;
+    flowError.value = '';
+    const previous = signature;
+    signature = flowSignature(next);
+    if (previous && previous !== signature) await refreshEvidence();
+  } catch (caught) {
+    if (selectedProjectId.value !== projectId || !token.value) return;
+    flow.value = null;
+    flowError.value = caught instanceof ApiError && caught.status === 404 ? '当前部署没有流程状态接口，请更新后端' : '流程状态暂时读取失败，稍后自动重试';
+  } finally { flowBusy = false; }
+}
+
+/** Quiet refresh: keeps the selected call and never blanks the tables. */
+async function refreshEvidence(): Promise<void> {
+  const projectId = selectedProjectId.value;
+  const base = `/projects/${projectId}`;
+  const [overviewResult, callsResult, tasksResult] = await Promise.all([
+    request<Overview>(`${base}/observability/overview`),
+    request<{ items: Call[] }>(`${base}/calls?limit=50`),
+    tasksAvailable.value ? request<{ items: Task[] }>(`${base}/automation-tasks?limit=50`) : Promise.resolve(null),
+  ]);
+  if (selectedProjectId.value !== projectId) return;
+  overview.value = overviewResult;
+  calls.value = callsResult.items;
+  if (tasksResult) tasks.value = tasksResult.items;
+  const openId = selectedCallId.value;
+  if (openId) {
+    const detail = await request<Record<string, unknown>>(`${base}/calls/${openId}`);
+    if (selectedProjectId.value === projectId && selectedCallId.value === openId) selectedCall.value = detail;
+  }
+}
+
+function openStage(id: StageId): void { workspaceView.value = 'flow'; stage.value = id; }
+function openTarget(target: Target): void { if (target === 'experiments' || target === 'system') workspaceView.value = target; else openStage(target); }
+async function openCall(requestId: string): Promise<void> { openStage('evidence'); await showCall(requestId); }
+
+watch([token, selectedProjectId], () => {
+  flow.value = null;
+  flowError.value = '';
+  signature = '';
+  projectToken.value = '';
+});
 
 async function refreshIdentityAndProjects(preferredProjectId?: string): Promise<void> {
   try {
@@ -212,13 +307,18 @@ function clearSessionState(): void {
   tasksAvailable.value = true;
   nodes.value = [];
   selectedCall.value = null;
+  selectedCallId.value = '';
   dispositionTaskId.value = '';
   dispositionDecision.value = 'CANCEL';
   dispositionReason.value = '';
   dispositionEvidence.value = '';
   dispositionPassword.value = '';
   dispositionOtp.value = '';
-  workspaceView.value = 'experiments';
+  workspaceView.value = 'modules';
+  stage.value = 'gateway';
+  flow.value = null;
+  flowError.value = '';
+  projectToken.value = '';
   loading.value = false;
 }
 
@@ -229,8 +329,11 @@ function expireSession(): void {
 
 async function showCall(requestId: string): Promise<void> {
   error.value = '';
-  try { selectedCall.value = await request<Record<string, unknown>>(`/projects/${selectedProjectId.value}/calls/${requestId}`); }
-  catch (caught) { error.value = caught instanceof Error ? caught.message : '调用详情加载失败'; }
+  selectedCallId.value = requestId;
+  try {
+    const detail = await request<Record<string, unknown>>(`/projects/${selectedProjectId.value}/calls/${requestId}`);
+    if (selectedCallId.value === requestId) selectedCall.value = detail;
+  } catch (caught) { error.value = caught instanceof Error ? caught.message : '调用详情加载失败'; }
 }
 
 async function exportEvidence(format: 'json' | 'csv'): Promise<void> {
@@ -261,7 +364,11 @@ async function signOut(): Promise<void> {
   finally { clearSessionState(); }
 }
 
-onMounted(checkApi);
+onMounted(() => {
+  void checkApi();
+  flowTimer = setInterval(() => { if (!document.hidden) void loadFlow(); }, FLOW_POLL_MS);
+});
+onBeforeUnmount(() => clearInterval(flowTimer));
 </script>
 
 <template>
@@ -300,22 +407,31 @@ onMounted(checkApi);
         <p class="sidebar-heading">工作台</p>
         <nav class="workspace-nav" aria-label="工作台导航">
           <button v-for="view in workspaceViews" :key="view.id" type="button" :aria-pressed="workspaceView === view.id" :aria-controls="'view-' + view.id" @click="workspaceView = view.id">
-            <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="view.icon" /></svg><span><strong>{{ view.label }}</strong><small>{{ view.caption }}</small></span>
+            <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="view.icon" /></svg><strong>{{ view.label }}</strong>
           </button>
         </nav>
+        <p class="sidebar-heading sidebar-system">系统状态</p>
+        <ul class="system-list"><li v-for="item in systemItems" :key="item.name"><span :class="['health', item.state]">{{ item.name }}</span><small>{{ item.text }}</small></li></ul>
       </aside>
 
       <div class="console-main">
+        <template v-if="workspaceView === 'flow'">
+          <FlowRail :stages="stages" :selected="stage" @select="stage = $event" />
+        </template>
+        <p v-if="flowError && ['flow', 'modules'].includes(workspaceView)" role="status" class="scope-note">{{ flowError }}</p>
         <header class="page-header">
           <div>
-            <p class="breadcrumb">{{ selectedProject?.name ?? '未选择项目' }} <span aria-hidden="true">/</span> {{ currentView.label }}</p>
-            <h2 class="page-title">{{ currentView.label }}</h2>
-            <p class="page-desc">{{ currentView.description }}</p>
+            <h2 class="page-title">{{ pageTitle }}</h2>
+            <p class="page-desc">{{ pageDescription }}</p>
           </div>
           <div class="page-actions"><button type="button" @click="loadWorkspace">刷新</button><button type="button" @click="exportEvidence('json')">导出 JSON</button><button type="button" @click="exportEvidence('csv')">导出 CSV</button></div>
         </header>
 
-        <div id="view-settings" v-show="workspaceView === 'settings'" class="workspace-view">
+        <div id="view-modules" v-show="workspaceView === 'modules'" class="workspace-view">
+          <ModuleOverview :modules="modules" :updated-at="flow?.generated_at ?? null" @open="openTarget" />
+        </div>
+
+        <div id="view-access" v-show="workspaceView === 'flow' && stage === 'access'" class="workspace-view">
         <ProjectManagement
           :session-token="token"
           :project-id="selectedProjectId"
@@ -327,19 +443,42 @@ onMounted(checkApi);
           @identity-changed="refreshIdentityAndProjects()"
           @enroll-mfa="startEnrollment"
           @session-expired="expireSession"
+          @token-issued="projectToken = $event"
         />
+        </div>
+
+        <div id="view-gateway" v-show="workspaceView === 'flow' && stage === 'gateway'" class="workspace-view">
+        <GatewayConsole
+          v-if="selectedProjectId"
+          v-model:project-token="projectToken"
+          :session-token="token"
+          :project-id="selectedProjectId"
+          :flow="flow"
+          :can-inject-faults="canManageTasks ?? false"
+          @settled="loadFlow"
+          @open-call="openCall"
+          @go-access="openStage('access')"
+          @session-expired="expireSession"
+        />
+        <section v-if="flow?.gateway" class="panel denial-panel">
+          <div class="section-title"><div><h2>拦截原因</h2></div><span>累计，括号内为近 {{ flow.recent_window_minutes }} 分钟</span></div>
+          <ul v-if="flow.gateway.denials.length" class="denials"><li v-for="row in flow.gateway.denials" :key="row.key"><code>{{ row.key }}</code><strong>{{ row.total }}</strong><span>({{ row.recent }})</span></li></ul>
+          <p v-else class="empty">还没有拦截记录。</p>
+          <p class="field-help denial-note">无效令牌和格式错误在进入项目检查之前就被拒绝，不计入这里。</p>
+        </section>
         </div>
 
         <div id="view-experiments" v-show="workspaceView === 'experiments'" class="workspace-view">
         <RuleEvaluation @session-expired="expireSession" :session-token="token" :can-run-development-search="identity?.system_role === 'SYSTEM_ADMIN'" />
         </div>
 
-        <div id="view-online" v-show="workspaceView === 'online'" class="workspace-view">
+        <div id="view-online" v-show="workspaceView === 'flow' && stage === 'online'" class="workspace-view">
         <OnlineRuleWindows
           :session-token="token"
           :project-id="selectedProjectId"
           :system-role="identity?.system_role ?? 'NONE'"
           :project-role="selectedProjectRole"
+          :refresh-key="onlineRefreshKey"
           @session-expired="expireSession"
         />
         </div>
@@ -348,7 +487,7 @@ onMounted(checkApi);
         <p v-if="loading" role="status" class="loading">正在读取权威记录…</p>
         <p v-if="!selectedProjectId" class="empty panel">当前账号没有可访问的项目。</p>
 
-        <div id="view-evidence" v-show="workspaceView === 'evidence'" class="workspace-view">
+        <div id="view-evidence" v-show="workspaceView === 'flow' && stage === 'evidence'" class="workspace-view">
         <template v-if="overview && selectedProject">
           <section class="metrics" aria-label="项目指标">
             <article><span>调用总数</span><strong>{{ overview.counts.calls }}</strong></article>
@@ -356,7 +495,7 @@ onMounted(checkApi);
             <article><span>自动任务</span><strong>{{ overview.counts.automation_tasks }}</strong></article>
             <article :class="{ alert: overview.counts.manual_required > 0 }"><span>需人工介入</span><strong>{{ overview.counts.manual_required }}</strong></article>
             <article><span>拒绝事件</span><strong>{{ overview.counts.denied_events }}</strong></article>
-            <article><span>通道状态</span><strong>{{ overview.channel.status }}</strong></article>
+            <article><span>通道状态</span><strong>{{ channelLabel(overview.channel.status) }}</strong></article>
           </section>
 
           <section class="context panel">
@@ -369,17 +508,21 @@ onMounted(checkApi);
           <section class="grid">
             <article class="panel table-panel">
               <div class="section-title"><div><h2>调用记录</h2></div><span>最近 {{ calls.length }} 条</span></div>
-              <div class="table-scroll"><table><thead><tr><th>Request ID</th><th>状态</th><th>模型</th><th>时间</th></tr></thead><tbody><tr v-for="call in calls" :key="call.id" tabindex="0" :class="{ selected: selectedCall?.request_id === call.request_id }" @click="showCall(call.request_id)" @keydown.enter="showCall(call.request_id)"><td><code>{{ call.request_id }}</code></td><td><span :class="['badge', call.state.toLowerCase()]">{{ call.state }}</span></td><td>{{ call.model }}</td><td>{{ new Date(call.created_at).toLocaleString('zh-CN') }}</td></tr><tr v-if="!calls.length"><td colspan="4" class="empty">暂无调用证据</td></tr></tbody></table></div>
+              <div class="table-scroll"><table><thead><tr><th>Request ID</th><th>状态</th><th>模型</th><th>时间</th></tr></thead><tbody><tr v-for="call in calls" :key="call.id" tabindex="0" :class="{ selected: selectedCallId === call.request_id }" @click="showCall(call.request_id)" @keydown.enter="showCall(call.request_id)"><td><code :title="call.request_id">{{ call.request_id.slice(0, 13) }}</code></td><td><span :class="['badge', call.state.toLowerCase()]">{{ call.state }}</span></td><td>{{ call.model }}</td><td>{{ new Date(call.created_at).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' }) }}</td></tr><tr v-if="!calls.length"><td colspan="4" class="empty">暂无调用证据</td></tr></tbody></table></div>
             </article>
 
             <aside class="panel detail">
-              <h2>调用证据链</h2>
-              <pre v-if="selectedCall">{{ JSON.stringify(selectedCall, null, 2) }}</pre>
+              <h2>调用时间线</h2>
+              <CallTimeline v-if="selectedCall" :detail="selectedCall" />
               <p v-else class="empty">选择一条调用记录，查看状态转换、任务尝试和审计事件。</p>
             </aside>
           </section>
 
-          <section class="grid lower">
+        </template>
+        </div>
+
+        <div id="view-disposition" v-show="workspaceView === 'flow' && stage === 'disposition'" class="workspace-view">
+          <section v-if="selectedProject" class="grid">
             <article class="panel table-panel"><div class="section-title"><div><h2>自动任务</h2></div><span>{{ tasks.length }} 条</span></div><div class="table-scroll"><table><thead><tr><th>类型</th><th>状态</th><th>尝试</th><th>结果</th><th>处置</th></tr></thead><tbody><tr v-for="task in tasks" :key="task.id"><td><code>{{ task.type }}</code></td><td><span :class="['badge', task.status.toLowerCase()]">{{ task.status }}</span></td><td>{{ task.attempt_count }}</td><td>{{ task.manual_disposition?.decision ?? task.last_error_code ?? '—' }}</td><td><button v-if="canManageTasks && task.status === 'MANUAL_REQUIRED'" type="button" @click="beginDisposition(task.id)">人工处置</button><span v-else>—</span></td></tr><tr v-if="!tasks.length"><td colspan="5" class="empty">{{ tasksAvailable ? '暂无自动任务' : '当前角色无权查看任务安全视图' }}</td></tr></tbody></table></div>
               <form v-if="dispositionTaskId" class="manual-form" @submit.prevent="submitDisposition">
                 <label>处置决定<select v-model="dispositionDecision"><option value="CANCEL">取消自动任务</option><option value="CONFIRM_EXECUTED">确认已执行</option><option value="CONFIRM_NOT_EXECUTED">确认未执行</option></select></label>
@@ -390,9 +533,20 @@ onMounted(checkApi);
                 <button type="submit" :disabled="loading">复验并提交</button>
               </form>
             </article>
-            <article class="panel nodes"><div class="section-title"><div><h2>运行节点</h2></div><span>{{ nodes.length }} 个实例</span></div><ul><li v-for="node in nodes" :key="node.instance_id"><div><strong>{{ node.instance_id }}</strong><span>{{ node.role }} · 最近心跳 {{ new Date(node.last_seen_at).toLocaleTimeString('zh-CN') }}</span></div><span :class="['badge', node.freshness.toLowerCase()]">{{ node.freshness }}</span></li><li v-if="!nodes.length" class="empty">暂无节点心跳</li></ul></article>
+            <ChannelControl :session-token="token" :project-id="selectedProjectId" :flow="flow" :can-manage="canManageTasks ?? false" @changed="loadFlow" @go-access="openStage('access')" @session-expired="expireSession" />
           </section>
-        </template>
+        </div>
+
+        <div id="view-audit" v-show="workspaceView === 'flow' && stage === 'audit'" class="workspace-view">
+          <article class="panel table-panel">
+            <div class="section-title"><div><h2>审计事件</h2></div><span v-if="flow?.audit">最近 {{ flow.audit.events.length }} 条，共 {{ flow.audit.total }} 条</span></div>
+            <div v-if="flow?.audit?.events.length" class="table-scroll"><table><thead><tr><th>链序号</th><th>时间</th><th>动作</th><th>结果</th><th>原因码</th><th>事件哈希</th></tr></thead><tbody><tr v-for="event in flow.audit.events" :key="event.id"><td>{{ event.chain_sequence }}</td><td>{{ new Date(event.created_at).toLocaleString('zh-CN') }}</td><td><code>{{ event.action }}</code></td><td><span :class="['badge', event.outcome === 'DENIED' ? 'denied' : 'succeeded']">{{ event.outcome }}</span></td><td><code>{{ event.code ?? '—' }}</code></td><td><code :title="event.event_hash">{{ event.event_hash.slice(0, 16) }}</code></td></tr></tbody></table></div>
+            <p v-else class="empty">{{ flow?.restricted_sections.includes('audit') ? '当前角色无权查看审计事件。' : '还没有审计事件。' }}</p>
+          </article>
+        </div>
+
+        <div id="view-system" v-show="workspaceView === 'system'" class="workspace-view">
+          <article class="panel nodes"><div class="section-title"><div><h2>运行节点</h2></div><span>{{ liveNodes.length }} 个实例</span></div><ul><li v-for="node in liveNodes" :key="node.instance_id"><div><strong>{{ node.instance_id }}</strong><span>{{ node.role }} · 最近心跳 {{ new Date(node.last_seen_at).toLocaleTimeString('zh-CN') }}</span></div><span :class="['badge', node.freshness.toLowerCase()]">{{ node.freshness }}</span></li><li v-if="!liveNodes.length" class="empty">暂无节点心跳</li></ul></article>
         </div>
       </div>
     </div>

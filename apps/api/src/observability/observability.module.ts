@@ -6,6 +6,8 @@ import {
   ManualDispositionEntity,
 } from '../access/access.entities.js';
 import { AuthModule } from '../auth/auth.module.js';
+import { FlowController } from './flow.controller.js';
+import { FlowService } from './flow.service.js';
 import { NodeHeartbeatService } from './node-heartbeat.service.js';
 import { ObservabilityController } from './observability.controller.js';
 import { ObservabilityService } from './observability.service.js';
@@ -16,8 +18,8 @@ import { ObservabilityService } from './observability.service.js';
     AutomationTaskEntity, AutomationAttemptEntity, ChannelStateEntity,
     AuditEventEntity, NodeHeartbeatEntity, ManualDispositionEntity,
   ])],
-  controllers: [ObservabilityController],
-  providers: [ObservabilityService, NodeHeartbeatService],
+  controllers: [ObservabilityController, FlowController],
+  providers: [ObservabilityService, FlowService, NodeHeartbeatService],
   exports: [ObservabilityService],
 })
 export class ObservabilityModule {}

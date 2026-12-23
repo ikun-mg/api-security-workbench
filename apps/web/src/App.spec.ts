@@ -73,13 +73,20 @@ describe('App evidence workbench', () => {
     await wrapper.get('input[type=password]').setValue('correct horse battery staple');
     await wrapper.get('form').trigger('submit');
     await flushPromises();
-    expect(wrapper.get('#view-experiments').isVisible()).toBe(true);
+    expect(wrapper.get('#view-modules').isVisible()).toBe(true);
+    expect(wrapper.findAll('[data-module]')).toHaveLength(8);
+    expect(wrapper.get('#view-experiments').isVisible()).toBe(false);
     expect(wrapper.get('#view-evidence').isVisible()).toBe(false);
     const previous = vi.mocked(fetch).mock.calls.length;
+    await wrapper.get('[aria-controls=view-flow]').trigger('click');
+    expect(wrapper.get('#view-gateway').isVisible()).toBe(true);
     await wrapper.get('[aria-controls=view-evidence]').trigger('click');
     expect(wrapper.get('#view-evidence').isVisible()).toBe(true);
     expect(wrapper.get('#view-experiments').isVisible()).toBe(false);
     expect(wrapper.get('[aria-controls=view-evidence]').attributes('aria-pressed')).toBe('true');
+    await wrapper.get('[aria-controls=view-experiments]').trigger('click');
+    expect(wrapper.get('#view-experiments').isVisible()).toBe(true);
+    expect(wrapper.get('#view-evidence').isVisible()).toBe(false);
     expect(vi.mocked(fetch).mock.calls.length).toBe(previous);
     expect(wrapper.text()).toContain('SIMULATED_HARNESS');
     wrapper.unmount();
@@ -154,6 +161,7 @@ describe('App evidence workbench', () => {
     };
     await login();
     const openForm = async () => {
+      await wrapper.get('[aria-controls=view-flow]').trigger('click');
       await wrapper.get('[aria-controls=view-evidence]').trigger('click');
       await wrapper.findAll('button').find(button => button.text() === '人工处置')!.trigger('click');
     };

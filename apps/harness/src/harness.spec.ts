@@ -37,6 +37,9 @@ describe('HarnessStore', () => {
     store.setScenario('fault-2', 'timeout_without_response_id');
     expect(store.takeScenario('fault-2')).toBe('timeout_without_response_id');
     expect(store.takeScenario('fault-2')).toBeUndefined();
+    store.setScenario('fault-3', 'reject_before_execution');
+    expect(store.takeScenario('fault-3')).toBe('reject_before_execution');
+    expect(store.takeScenario('fault-3')).toBeUndefined();
   });
 
   it('exposes a controllable capability readiness state independently of liveness', () => {
